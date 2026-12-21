@@ -178,6 +178,37 @@
   animation: status-pulse 1.8s ease-in-out infinite;
 }
 
+/* HorusEye loader: the eye closes around its centre line (y=15) while the pupil scans left and right. */
+@utility animate-eye-blink {
+  transform-box: view-box;
+  transform-origin: 16px 15px;
+  animation: eye-blink 3.2s ease-in-out infinite;
+}
+
+@utility animate-eye-look {
+  animation: eye-look 2.4s ease-in-out infinite;
+}
+
+@keyframes eye-blink {
+  0%,
+  90%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes eye-look {
+  25% {
+    transform: translateX(-5px);
+  }
+  75% {
+    transform: translateX(5px);
+  }
+}
+
 @keyframes fade-up {
   from {
     opacity: 0;

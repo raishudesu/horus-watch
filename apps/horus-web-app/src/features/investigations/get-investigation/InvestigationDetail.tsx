@@ -1,10 +1,11 @@
-import { AlertCircle, Info, Loader2, Sparkles } from 'lucide-react'
+import { AlertCircle, Info, Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { errorMessage } from '@/shared/api/http'
+import { HorusEye } from '@/shared/components/HorusEye'
 import { formatTime } from '@/shared/lib/format'
 import { RiskBadge } from '../RiskBadge'
 import { getInvestigation, type Investigation } from './api'
@@ -87,11 +88,13 @@ export function InvestigationDetail({ id, onSettled }: { id: string; onSettled?:
         </Alert>
 
         {data.status === 'Pending' && (
-          <Alert aria-live="polite">
-            <Loader2 className="animate-spin" />
-            <AlertTitle>Analysing</AlertTitle>
-            <AlertDescription>Running rules and the AI model. This usually takes under a minute; the page updates by itself.</AlertDescription>
-          </Alert>
+          <div role="status" className="flex items-center gap-4 rounded-lg border bg-card px-4 py-3 text-sm">
+            <HorusEye watching className="size-10 shrink-0" />
+            <div>
+              <p className="font-medium">Analysing</p>
+              <p className="text-muted-foreground">Running rules and the AI model. This usually takes under a minute; the page updates by itself.</p>
+            </div>
+          </div>
         )}
 
         {data.status === 'Failed' && (
