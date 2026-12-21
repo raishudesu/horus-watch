@@ -1,0 +1,75 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* HORUS theme as shadcn tokens. The app is dark-only (html has class="dark"). */
+:root {
+  --radius: 0.625rem;
+  --background: #0b0f17;
+  --foreground: #e6e9ef;
+  --card: #111723;
+  --card-foreground: #e6e9ef;
+  --popover: #111723;
+  --popover-foreground: #e6e9ef;
+  --primary: #d4a72c; /* Horus gold */
+  --primary-foreground: #0b0f17;
+  --secondary: #161e2d;
+  --secondary-foreground: #e6e9ef;
+  --muted: #161e2d;
+  --muted-foreground: #9aa4b5;
+  --accent: #1c2638;
+  --accent-foreground: #e6e9ef;
+  --destructive: #e5484d;
+  --border: #243044;
+  --input: #243044;
+  --ring: #d4a72c;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: "Fira Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Fira Code", ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

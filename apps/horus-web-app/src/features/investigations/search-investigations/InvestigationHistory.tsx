@@ -1,0 +1,110 @@
+import { AlertCircle, Search } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Skeleton } from '@/components/ui/skeleton'
+import { cn } from '@/lib/utils'
+import { errorMessage } from '@/shared/api/http'
+import { formatTime } from '@/shared/lib/format'
+import { RiskBadge } from '../RiskBadge'
+import { searchInvestigations, type InvestigationSummary } from './api'
+
+interface Props {
+  selectedId: string | null
+  onSelect: (id: string) => void
+  /** Bump to reload, e.g. after a new investigation is created. */
+  refreshKey: number
+}
+
+export function InvestigationHistory({ selectedId, onSelect, refreshKey }: Props) {
+  const [term, setTerm] = useState('')
+  const [items, setItems] = useState<InvestigationSummary[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    // Debounce typing; abort stale requests so results never arrive out of order.
+    const timer = setTimeout(() => {
+      searchInvestigations(term, controller.signal)
+        .then((r) => {
+          setItems(r.items)
+          setError(null)
+        })
+        .catch((e) => !controller.signal.aborted && setError(errorMessage(e, 'Could not load history.')))
+    }, 250)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [term, refreshKey])
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <div className="flex items-baseline justify-between">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Investigation history</h2>
+        {items && <span className="text-xs text-muted-foreground">{items.length} shown</span>}
+      </div>
+
+      <div className="relative">
+        <Label htmlFor="search" className="sr-only">Search investigations</Label>
+        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <Input
+          id="search"
+          type="search"
+          value={term}
+          onChange={(e) => setTerm(e.target.value)}
+          placeholder="Search content, number, domain…"
+          className="h-10 pl-9"
+        />
+      </div>
+
+      {error && (
+        <Alert variant="destructive">
+          <AlertCircle />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+
+      <ScrollArea className="min-h-0 flex-1">
+        {items === null && !error ? (
+          <div className="space-y-2" aria-label="Loading history">
+            {[0, 1, 2].map((i) => <Skeleton key={i} className="h-16 w-full" />)}
+          </div>
+        ) : (
+          <ul className="space-y-1 pr-3">
+            {items?.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => onSelect(item.id)}
+                  aria-current={selectedId === item.id}
+                  className={cn(
+                    'w-full cursor-pointer rounded-lg px-3 py-2.5 text-left transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                    selectedId === item.id ? 'bg-accent ring-1 ring-primary/50' : 'hover:bg-accent/60',
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs text-muted-foreground">
+                      {item.channel} · {formatTime(item.createdAt)}
+                    </span>
+                    {item.status === 'Failed' ? (
+                      <span className="text-xs text-destructive">Failed</span>
+                    ) : (
+                      <RiskBadge level={item.riskLevel} />
+                    )}
+                  </div>
+                  <p className="mt-1 line-clamp-2 font-mono text-xs leading-relaxed text-foreground/90">{item.preview}</p>
+                </button>
+              </li>
+            ))}
+            {items?.length === 0 && (
+              <li className="px-1 text-sm text-muted-foreground">{term ? 'No matching investigations.' : 'No investigations yet.'}</li>
+            )}
+          </ul>
+        )}
+      </ScrollArea>
+    </div>
+  )
+}
