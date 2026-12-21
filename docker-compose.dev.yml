@@ -1,0 +1,19 @@
+# Development overlay: exposes internal services on the host and turns on API docs.
+services:
+  horus-postgresql:
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+  horus-ai-api:
+    ports:
+      - "11434:11434"
+  horus-process-api:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ApiDocs__Enabled: "true"
+      Database__MigrateOnStartup: "true"
+    ports:
+      - "5090:8080"
+  horus-backend-api:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ApiDocs__Enabled: "true"

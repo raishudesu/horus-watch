@@ -1,0 +1,121 @@
+# Production-shaped stack. Only the web app and XAPI (the BFF) publish ports.
+# Browser -> web app / XAPI -> PAPI -> PostgreSQL + AI.
+# Dev:  docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+# Prod: docker compose up -d --build
+
+x-dotnet: &dotnet
+  restart: unless-stopped
+  networks: [horus]
+  healthcheck:
+    test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/live"]
+    interval: 15s
+    timeout: 5s
+    retries: 5
+    start_period: 20s
+
+services:
+  horus-postgresql:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - horus-pgdata:/var/lib/postgresql/data
+    networks: [horus]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  horus-ai-api:
+    build:
+      context: services/horus-ai-api
+      args:
+        OLLAMA_VERSION: ${OLLAMA_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      HORUS_AI_MODEL: ${AI__Model:?set AI__Model in .env}:${AI__ModelVersion:?set AI__ModelVersion in .env}
+    volumes:
+      - horus-ollama:/root/.ollama
+    networks: [horus]
+    deploy:
+      resources:
+        limits:
+          memory: ${AI_MEMORY_LIMIT:-8g}
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  horus-process-api:
+    <<: *dotnet
+    build:
+      context: .
+      dockerfile: services/horus-process-api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      AI__Provider: ${AI__Provider:?}
+      AI__BaseUrl: ${AI__BaseUrl:?}
+      AI__Model: ${AI__Model:?}
+      AI__ModelVersion: ${AI__ModelVersion:?}
+      AI__TimeoutSeconds: ${AI__TimeoutSeconds:?}
+      AI__MaxRetries: ${AI__MaxRetries:?}
+      AI__ApiKey: ${AI__ApiKey:-}
+      ConnectionStrings__PostgreSQL: Host=horus-postgresql;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      Database__MigrateOnStartup: ${Database__MigrateOnStartup:-false}
+      ApiDocs__Enabled: ${ApiDocs__Enabled:-false}
+      Serilog__MinimumLevel__Default: ${Serilog__MinimumLevel__Default:-Information}
+    # PAPI degrades to rule-only analysis while the model is unavailable, so it only needs AI started.
+    depends_on:
+      horus-postgresql:
+        condition: service_healthy
+      horus-ai-api:
+        condition: service_started
+
+  horus-backend-api:
+    <<: *dotnet
+    build:
+      context: .
+      dockerfile: services/horus-backend-api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      PAPI__BaseUrl: ${PAPI__BaseUrl:?}
+      PAPI__TimeoutSeconds: ${PAPI__TimeoutSeconds:?}
+      PAPI__MaxRetries: ${PAPI__MaxRetries:?}
+      Cors__AllowedOrigins__0: ${Cors__AllowedOrigins__0:?}
+      ApiDocs__Enabled: ${ApiDocs__Enabled:-false}
+      Serilog__MinimumLevel__Default: ${Serilog__MinimumLevel__Default:-Information}
+    ports:
+      - "${XAPI_PORT:-5080}:8080"
+    depends_on:
+      horus-process-api:
+        condition: service_healthy
+
+  horus-web-app:
+    build:
+      context: apps/horus-web-app
+      args:
+        VITE_HORUS_API_BASE_URL: ${VITE_HORUS_API_BASE_URL:?set VITE_HORUS_API_BASE_URL in .env}
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    networks: [horus]
+    depends_on:
+      - horus-backend-api
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  horus:
+
+volumes:
+  horus-pgdata:
+  horus-ollama:
