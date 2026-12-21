@@ -232,6 +232,8 @@
     height: 100%;
   }
   body {
+    /* relative: lets the drawer overlay cover the viewport on iOS Safari after scrolling. */
+    position: relative;
     @apply bg-background font-sans text-[15px] text-foreground antialiased;
   }
   ::selection {

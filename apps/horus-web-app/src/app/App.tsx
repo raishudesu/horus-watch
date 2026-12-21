@@ -1,6 +1,7 @@
 import { LogOut } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer'
 import { getAuthStatus } from '@/features/auth/get-auth-status/api'
 import { LoginForm } from '@/features/auth/login/LoginForm'
 import { CreateInvestigationForm } from '@/features/investigations/create-investigation/CreateInvestigationForm'
@@ -9,6 +10,7 @@ import { InvestigationHistory } from '@/features/investigations/search-investiga
 import { setToken, useAuthToken } from '@/shared/api/auth'
 import { HorusEye } from '@/shared/components/HorusEye'
 import { ThemeToggle } from '@/shared/components/ThemeToggle'
+import { useMediaQuery } from '@/shared/lib/use-media-query'
 
 /** App shell: composes the slices and owns only cross-slice state (auth, selection, refresh). */
 export default function App() {
@@ -52,25 +54,32 @@ export default function App() {
 
 function Workspace() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const select = useCallback((id: string) => {
+    setSelectedId(id)
+    setDrawerOpen(true)
+  }, [])
   const [refreshKey, setRefreshKey] = useState(0)
   const refreshHistory = useCallback(() => setRefreshKey((n) => n + 1), [])
+  // Matches Tailwind's lg breakpoint, where the detail pane sits beside the sidebar.
+  const wide = useMediaQuery('(min-width: 1024px)')
 
   return (
-    <>
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <aside className="flex min-h-0 flex-col gap-6 border-b p-4 lg:w-[26rem] lg:shrink-0 lg:border-r lg:border-b-0 lg:p-6">
-          <section aria-labelledby="new-title">
-            <h2 id="new-title" className="section-label mb-4">01 — new investigation</h2>
-            <CreateInvestigationForm
-              onCreated={(id) => {
-                setSelectedId(id)
-                refreshHistory()
-              }}
-            />
-          </section>
-          <InvestigationHistory selectedId={selectedId} onSelect={setSelectedId} refreshKey={refreshKey} />
-        </aside>
+    <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+      <aside className="flex min-h-0 flex-1 flex-col gap-6 p-4 lg:w-[26rem] lg:flex-none lg:shrink-0 lg:border-r lg:p-6">
+        <section aria-labelledby="new-title">
+          <h2 id="new-title" className="section-label mb-4">01 — new investigation</h2>
+          <CreateInvestigationForm
+            onCreated={(id) => {
+              select(id)
+              refreshHistory()
+            }}
+          />
+        </section>
+        <InvestigationHistory selectedId={selectedId} onSelect={select} refreshKey={refreshKey} />
+      </aside>
 
+      {wide ? (
         <main className="min-h-0 flex-1 overflow-y-auto">
           {selectedId ? (
             <InvestigationDetail key={selectedId} id={selectedId} onSettled={refreshHistory} />
@@ -84,7 +93,23 @@ function Workspace() {
             </div>
           )}
         </main>
-      </div>
-    </>
+      ) : (
+        // Below lg the sidebar fills the screen and the selected investigation opens in a bottom drawer.
+        // The selection clears only after the close animation, so the content does not vanish mid-slide.
+        <Drawer
+          showSwipeHandle
+          open={drawerOpen}
+          onOpenChange={setDrawerOpen}
+          onOpenChangeComplete={(open) => !open && setSelectedId(null)}
+        >
+          <DrawerContent>
+            <DrawerTitle className="sr-only">Investigation</DrawerTitle>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              {selectedId && <InvestigationDetail key={selectedId} id={selectedId} onSettled={refreshHistory} />}
+            </div>
+          </DrawerContent>
+        </Drawer>
+      )}
+    </div>
   )
 }
