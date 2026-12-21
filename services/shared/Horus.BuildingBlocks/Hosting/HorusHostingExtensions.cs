@@ -68,19 +68,20 @@ public static class HorusHostingExtensions
         return app;
     }
 
+
     /// <summary>Discovered feature endpoints under /api/v1, health endpoints and, when ApiDocs:Enabled, OpenAPI + Scalar.</summary>
     public static WebApplication MapHorusEndpoints(this WebApplication app, Assembly featureAssembly)
     {
         Endpoints.EndpointRegistrationExtensions.MapDiscoveredEndpoints(app, featureAssembly);
 
         // Liveness: process is up. Readiness: checks tagged "ready" (critical dependencies).
-        app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
-        app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = c => c.Tags.Contains(ReadyTag) });
+        app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
+        app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = c => c.Tags.Contains(ReadyTag) }).AllowAnonymous();
 
         if (app.Configuration.GetValue<bool>("ApiDocs:Enabled"))
         {
-            app.MapOpenApi();
-            app.MapScalarApiReference("/api-docs");
+            app.MapOpenApi().AllowAnonymous();
+            app.MapScalarApiReference("/api-docs").AllowAnonymous();
         }
         return app;
     }

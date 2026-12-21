@@ -13,7 +13,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Horus.BackendApi.Tests;
 
 /// <summary>XAPI with PAPI faked: routing, validation, error mapping, discovery, docs.</summary>
-public sealed class XapiFactory : WebApplicationFactory<Program>
+public class XapiFactory : WebApplicationFactory<Program>
 {
     public FakeProcessApi Papi { get; } = new();
 
@@ -24,8 +24,34 @@ public sealed class XapiFactory : WebApplicationFactory<Program>
         builder.UseSetting("PAPI:TimeoutSeconds", "5");
         builder.UseSetting("PAPI:MaxRetries", "0");
         builder.UseSetting("ApiDocs:Enabled", "true");
+        builder.UseSetting("Auth:Username", Username);
+        builder.UseSetting("Auth:Password", Password);
+        builder.UseSetting("Auth:SigningKey", "test-signing-key-0123456789-0123456789");
+        builder.UseSetting("RateLimits:LoginPerMinute", LoginPerMinute.ToString());
+        builder.UseSetting("RateLimits:SubmitPerMinute", "1000");
         builder.ConfigureTestServices(s => s.AddSingleton<IProcessApiClient>(Papi));
     }
+
+    public const string Username = "operator";
+    public const string Password = "correct-horse-battery";
+    protected virtual int LoginPerMinute => 1000;
+
+    /// <summary>A client that logged in through the real token endpoint.</summary>
+    public async Task<HttpClient> AuthorizedClientAsync()
+    {
+        var client = CreateClient();
+        var login = await client.PostAsJsonAsync("/api/v1/auth/token", new { username = Username, password = Password });
+        login.EnsureSuccessStatusCode();
+        var token = JsonNode.Parse(await login.Content.ReadAsStringAsync())!["accessToken"]!.GetValue<string>();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        return client;
+    }
+}
+
+/// <summary>Same app with a login limit low enough to hit in a test.</summary>
+public sealed class StrictLoginXapiFactory : XapiFactory
+{
+    protected override int LoginPerMinute => 2;
 }
 
 // Tests mutate the shared fake, so they must not run in parallel with each other.
@@ -36,7 +62,7 @@ public class ApiTests(XapiFactory factory) : IClassFixture<XapiFactory>
     public async Task Invalid_create_is_rejected_before_calling_papi()
     {
         var before = factory.Papi.Calls;
-        var response = await factory.CreateClient().PostAsJsonAsync("/api/v1/investigations", new { channel = "Sms", content = "" });
+        var response = await (await factory.AuthorizedClientAsync()).PostAsJsonAsync("/api/v1/investigations", new { channel = "Sms", content = "" });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.NotNull(JsonNode.Parse(await response.Content.ReadAsStringAsync())!["errors"]!["Content"]);
@@ -46,16 +72,16 @@ public class ApiTests(XapiFactory factory) : IClassFixture<XapiFactory>
     [Fact]
     public async Task Create_forwards_to_papi()
     {
-        var response = await factory.CreateClient().PostAsJsonAsync("/api/v1/investigations", new { channel = "Sms", content = "hello" });
+        var response = await (await factory.AuthorizedClientAsync()).PostAsJsonAsync("/api/v1/investigations", new { channel = "Sms", content = "hello" });
 
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
         Assert.Equal("Medium", JsonNode.Parse(await response.Content.ReadAsStringAsync())!["riskLevel"]!.GetValue<string>());
     }
 
     [Fact]
     public async Task Get_returns_ui_view_or_404()
     {
-        var client = factory.CreateClient();
+        var client = await factory.AuthorizedClientAsync();
         factory.Papi.Investigation = FakeProcessApi.Sample();
         var json = JsonNode.Parse(await client.GetStringAsync($"/api/v1/investigations/{Guid.NewGuid()}"))!;
         Assert.NotNull(json["ruleFindings"]);
@@ -71,7 +97,7 @@ public class ApiTests(XapiFactory factory) : IClassFixture<XapiFactory>
         factory.Papi.Down = true;
         try
         {
-            var response = await factory.CreateClient().GetAsync("/api/v1/investigations");
+            var response = await (await factory.AuthorizedClientAsync()).GetAsync("/api/v1/investigations");
             Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
             Assert.NotNull(JsonNode.Parse(await response.Content.ReadAsStringAsync())!["traceId"]);
         }
@@ -84,12 +110,12 @@ public class ApiTests(XapiFactory factory) : IClassFixture<XapiFactory>
     [Fact]
     public async Task Search_out_of_range_limit_is_400()
     {
-        var response = await factory.CreateClient().GetAsync("/api/v1/investigations?limit=1000");
+        var response = await (await factory.AuthorizedClientAsync()).GetAsync("/api/v1/investigations?limit=1000");
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]
-    public async Task Live_health_and_openapi()
+    public async Task Live_health_and_openapi_need_no_token()
     {
         var client = factory.CreateClient();
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health/live")).StatusCode);
@@ -103,7 +129,7 @@ public class ApiTests(XapiFactory factory) : IClassFixture<XapiFactory>
     public void Discovery_is_deterministic()
     {
         var names = EndpointRegistrationExtensions.DiscoverEndpoints(typeof(Program).Assembly).Select(e => e.GetType().FullName).ToList();
-        Assert.Equal(3, names.Count);
+        Assert.Equal(5, names.Count);
         Assert.Equal(names.Order(StringComparer.Ordinal), names);
     }
 
@@ -113,6 +139,99 @@ public class ApiTests(XapiFactory factory) : IClassFixture<XapiFactory>
         using var bare = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseEnvironment("Testing"));
         var ex = Assert.ThrowsAny<Exception>(() => bare.CreateClient());
         Assert.Contains("PAPI:BaseUrl", ex.ToString());
+    }
+}
+
+public class AuthTests(XapiFactory factory) : IClassFixture<XapiFactory>
+{
+    [Theory]
+    [InlineData("GET", "/api/v1/investigations")]
+    [InlineData("GET", "/api/v1/investigations/0197f0a0-0000-7000-8000-000000000000")]
+    [InlineData("POST", "/api/v1/investigations")]
+    public async Task Investigation_endpoints_require_a_token(string method, string path)
+    {
+        var request = new HttpRequestMessage(new HttpMethod(method), path) { Content = JsonContent.Create(new { channel = "Sms", content = "hi" }) };
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().SendAsync(request)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Wrong_password_is_401_problem()
+    {
+        var response = await factory.CreateClient().PostAsJsonAsync("/api/v1/auth/token", new { username = XapiFactory.Username, password = "wrong-password-123" });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("Wrong username or password.", JsonNode.Parse(await response.Content.ReadAsStringAsync())!["title"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Login_returns_a_token_that_works()
+    {
+        var client = await factory.AuthorizedClientAsync();
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/investigations")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Token_signed_with_another_key_is_rejected()
+    {
+        var forged = new Microsoft.IdentityModel.JsonWebTokens.JsonWebTokenHandler().CreateToken(new Microsoft.IdentityModel.Tokens.SecurityTokenDescriptor
+        {
+            Issuer = "horus-backend-api",
+            Audience = "horus-web-app",
+            Expires = DateTime.UtcNow.AddMinutes(5),
+            SigningCredentials = new(new Microsoft.IdentityModel.Tokens.SymmetricSecurityKey(new byte[32]), "HS256"),
+        });
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", forged);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/investigations")).StatusCode);
+    }
+
+    [Fact]
+    public void Weak_auth_configuration_fails_startup()
+    {
+        using var weak = factory.WithWebHostBuilder(b => b.UseSetting("Auth:SigningKey", "short"));
+        var ex = Assert.ThrowsAny<Exception>(() => weak.CreateClient());
+        Assert.Contains("Auth:SigningKey", ex.ToString());
+    }
+}
+
+public class AuthDisabledTests(XapiFactory factory) : IClassFixture<XapiFactory>
+{
+    [Fact]
+    public async Task Status_reports_enabled_by_default() =>
+        Assert.True(JsonNode.Parse(await factory.CreateClient().GetStringAsync("/api/v1/auth/status"))!["enabled"]!.GetValue<bool>());
+
+    [Fact]
+    public async Task Disabled_auth_opens_endpoints_and_needs_no_auth_settings()
+    {
+        // Empty credentials and key: they are only validated when auth is on.
+        using var open = factory.WithWebHostBuilder(b => b
+            .UseSetting("Auth:Enabled", "false")
+            .UseSetting("Auth:Username", "")
+            .UseSetting("Auth:Password", "")
+            .UseSetting("Auth:SigningKey", ""));
+        var client = open.CreateClient();
+
+        Assert.False(JsonNode.Parse(await client.GetStringAsync("/api/v1/auth/status"))!["enabled"]!.GetValue<bool>());
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/investigations")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.PostAsJsonAsync("/api/v1/auth/token", new { username = "a", password = "b" })).StatusCode);
+    }
+}
+
+public class LoginRateLimitTests(StrictLoginXapiFactory factory) : IClassFixture<StrictLoginXapiFactory>
+{
+    [Fact]
+    public async Task Repeated_logins_are_throttled_with_429_problem()
+    {
+        var client = factory.CreateClient();
+        HttpResponseMessage? last = null;
+        for (var i = 0; i < 3; i++)
+            last = await client.PostAsJsonAsync("/api/v1/auth/token", new { username = "x", password = "y" });
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, last!.StatusCode);
+        Assert.NotNull(last.Headers.RetryAfter);
+        Assert.Equal(429, JsonNode.Parse(await last.Content.ReadAsStringAsync())!["status"]!.GetValue<int>());
     }
 }
 

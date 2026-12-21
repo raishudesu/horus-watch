@@ -89,6 +89,13 @@ services:
       PAPI__MaxRetries: ${PAPI__MaxRetries:?}
       Cors__AllowedOrigins__0: ${Cors__AllowedOrigins__0:?}
       ApiDocs__Enabled: ${ApiDocs__Enabled:-false}
+      # Credentials are required (validated at startup) only while Auth__Enabled is true.
+      Auth__Enabled: ${Auth__Enabled:-true}
+      Auth__Username: ${Auth__Username:-}
+      Auth__Password: ${Auth__Password:-}
+      Auth__SigningKey: ${Auth__SigningKey:-}
+      RateLimits__LoginPerMinute: ${RateLimits__LoginPerMinute:-5}
+      RateLimits__SubmitPerMinute: ${RateLimits__SubmitPerMinute:-10}
       Serilog__MinimumLevel__Default: ${Serilog__MinimumLevel__Default:-Information}
     ports:
       - "${XAPI_PORT:-5080}:8080"

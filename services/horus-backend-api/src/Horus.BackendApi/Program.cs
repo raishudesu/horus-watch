@@ -1,10 +1,12 @@
 using Horus.BackendApi.ProcessApi;
+using Horus.BackendApi.Security;
 using Horus.BuildingBlocks.Hosting;
 
 // XAPI: Backend-for-Frontend. Validates and shapes browser requests and forwards them to PAPI. Owns no data.
 var builder = WebApplication.CreateBuilder(args);
 builder.AddHorusDefaults(typeof(Program).Assembly);
 builder.AddProcessApi();
+builder.AddSecurity();
 
 var origins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod()));
@@ -12,6 +14,7 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(origins).All
 var app = builder.Build();
 app.UseHorusDefaults();
 app.UseCors();
+app.UseSecurity();
 app.MapHorusEndpoints(typeof(Program).Assembly);
 app.Run();
 
