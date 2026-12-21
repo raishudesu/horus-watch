@@ -49,6 +49,9 @@ docker compose logs -f horus-ai-api
 | http://localhost:5090/api-docs | PAPI API reference (Scalar) |
 | `localhost:5432` | PostgreSQL (user and database from `.env`) |
 | http://localhost:11434 | Ollama |
+| http://localhost:5050 | pgAdmin, to browse the database |
+
+**pgAdmin** opens without its own login and listens on `127.0.0.1` only, so only your machine can reach it. The **HORUS** server is already registered (`ops/pgadmin/servers.json`). On first connect it asks for `POSTGRES_PASSWORD` from `.env`; tick "Save password" to skip that next time. Investigations are in **HORUS → Databases → horus → Schemas → public → Tables → investigations**. The registered user name is `horus`: if you changed `POSTGRES_USER`, edit the server's connection settings. pgAdmin is never part of the production stack.
 
 Without the overlay, only the web app (`WEB_PORT`) and XAPI (`XAPI_PORT`) are published.
 

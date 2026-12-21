@@ -1,0 +1,13 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "HORUS",
+      "Group": "Servers",
+      "Host": "horus-postgresql",
+      "Port": 5432,
+      "MaintenanceDB": "horus",
+      "Username": "horus",
+      "SSLMode": "prefer"
+    }
+  }
+}

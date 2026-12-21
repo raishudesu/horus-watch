@@ -18,3 +18,27 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ApiDocs__Enabled: "true"
+
+  # Database browser, dev only. Desktop mode: no pgAdmin login, so it listens on 127.0.0.1 only.
+  # Connects as POSTGRES_USER; it asks for POSTGRES_PASSWORD on first connect.
+  horus-pgadmin:
+    image: dpage/pgadmin4:${PGADMIN_VERSION:-latest}
+    networks: [horus]
+    restart: unless-stopped
+    environment:
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+      # Required by the image even in desktop mode; not used to sign in.
+      PGADMIN_DEFAULT_EMAIL: admin@horus.dev
+      PGADMIN_DEFAULT_PASSWORD: unused-in-desktop-mode
+    volumes:
+      - ./ops/pgadmin/servers.json:/pgadmin4/servers.json:ro
+      - horus-pgadmin:/var/lib/pgadmin
+    ports:
+      - "127.0.0.1:${PGADMIN_PORT:-5050}:80"
+    depends_on:
+      horus-postgresql:
+        condition: service_healthy
+
+volumes:
+  horus-pgadmin:
