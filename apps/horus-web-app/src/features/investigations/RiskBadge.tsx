@@ -2,12 +2,12 @@ import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import type { RiskLevel } from './model'
 
-// Monochrome severity: inversion is the loudest signal, then border weight, then a dashed hairline.
+// The risk scale is the only color in the UI. Blue, not green, for "no signals": absence of evidence is not safety.
 const styles: Record<RiskLevel, string> = {
-  High: 'border-transparent bg-foreground text-background',
-  Medium: 'border-foreground text-foreground',
-  Low: 'border-gray-300 text-gray-500',
-  Undetermined: 'border-dashed border-gray-300 text-gray-500',
+  High: 'border-risk-high/40 bg-risk-high/10 text-risk-high',
+  Medium: 'border-risk-medium/40 bg-risk-medium/10 text-risk-medium',
+  Low: 'border-risk-low/40 bg-risk-low/10 text-risk-low',
+  Undetermined: 'border-dashed border-risk-none/40 bg-risk-none/10 text-risk-none',
 }
 
 // The text label is always shown: color is never the only signal.

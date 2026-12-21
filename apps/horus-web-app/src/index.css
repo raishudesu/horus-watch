@@ -8,8 +8,9 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * HORUS minimal design system (after bryl-minimal): monochrome, no accent color.
+ * HORUS minimal design system (after bryl-minimal): monochrome UI.
  * Emphasis comes from inversion (ink chip on paper), typography and halftone texture.
+ * The only color is the risk scale (--risk-*), used on risk badges and nowhere else.
  * One ramp, two themes: .dark on <html> re-maps the same roles (see shared/lib/theme.ts).
  */
 :root {
@@ -28,6 +29,11 @@
   --gray-900: #171717;
   --gray-950: #0f0f0f;
   --halftone-dot: rgb(10 10 10 / 0.9);
+  /* Risk scale, -700 shades: text stays readable at 10px on paper. */
+  --risk-high: #b91c1c;
+  --risk-medium: #a16207;
+  --risk-low: #15803d;
+  --risk-none: #1d4ed8;
   --elev-rest: 0 8px 22px -14px rgb(0 0 0 / 0.25);
   --elev-lift: 0 18px 36px -20px rgb(0 0 0 / 0.4);
 }
@@ -48,6 +54,10 @@
   --gray-900: #ebebed;
   --gray-950: #f0f0f2;
   --halftone-dot: rgb(244 244 245 / 0.42);
+  --risk-high: #f87171;
+  --risk-medium: #facc15;
+  --risk-low: #4ade80;
+  --risk-none: #60a5fa;
   /* Shadows nearly vanish in the dark; borders carry the structure. */
   --elev-rest: 0 8px 22px -14px rgb(0 0 0 / 0.5);
   --elev-lift: 0 18px 36px -20px rgb(0 0 0 / 0.6);
@@ -107,6 +117,10 @@
   --color-gray-800: var(--gray-800);
   --color-gray-900: var(--gray-900);
   --color-gray-950: var(--gray-950);
+  --color-risk-high: var(--risk-high);
+  --color-risk-medium: var(--risk-medium);
+  --color-risk-low: var(--risk-low);
+  --color-risk-none: var(--risk-none);
   /* Radius ladder: inputs 6, small 8, medium cards 12, large cards 16. */
   --radius-sm: 6px;
   --radius-md: 8px;
