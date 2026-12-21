@@ -1,0 +1,7 @@
+# Normalise text to LF in the repository.
+* text=auto
+
+# Files executed or read inside Linux containers must keep LF on every OS.
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.conf text eol=lf
