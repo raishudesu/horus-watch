@@ -52,6 +52,7 @@ Fonts are self-hosted via Fontsource: the workstation makes no third-party reque
 
 ## Layout and components
 
+- Below `lg` (1024px) the sidebar fills the screen and the selected investigation opens in a bottom `Drawer` with `showSwipeHandle` (`components/ui/drawer.tsx`, the Base UI variant). At `lg` and up it sits in the right pane.
 - Reading column `max-w-2xl` (42rem). Sections: `border-t pt-5`, numbered `section-label`, optional `micro-label` meta on the right.
 - Radii: inputs 6px (`rounded-sm`), small 8px (`rounded-md`), medium 12px (`rounded-lg`), cards 16px (`rounded-xl`), pills full.
 - Shadows: `shadow-rest`, `shadow-lift` (soft, low alpha; nearly none in dark).
