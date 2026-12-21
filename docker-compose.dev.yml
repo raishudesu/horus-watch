@@ -11,6 +11,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ApiDocs__Enabled: "true"
       Database__MigrateOnStartup: "true"
+      Hosting__PublicUrl: http://localhost:5090
     ports:
       - "5090:8080"
   horus-backend-api:

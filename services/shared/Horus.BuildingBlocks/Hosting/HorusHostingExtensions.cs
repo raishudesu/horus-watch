@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using FluentValidation;
 using Horus.BuildingBlocks.Validation;
 using Microsoft.AspNetCore.Builder;
@@ -9,6 +10,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Scalar.AspNetCore;
 using Serilog;
 using Serilog.Events;
@@ -16,7 +18,7 @@ using Serilog.Formatting.Compact;
 
 namespace Horus.BuildingBlocks.Hosting;
 
-public static class HorusHostingExtensions
+public static partial class HorusHostingExtensions
 {
     public const string ReadyTag = "ready";
 
@@ -65,9 +67,30 @@ public static class HorusHostingExtensions
                 : ctx.Request.Path.StartsWithSegments("/health") ? LogEventLevel.Verbose
                 : LogEventLevel.Information;
         });
+        app.Lifetime.ApplicationStarted.Register(() => LogBrowserUrl(app));
         return app;
     }
 
+    /// <summary>
+    /// Logs the URL to open in a browser. Inside Docker the server only knows its container port (8080),
+    /// so Hosting:PublicUrl (set by Compose from the published host port) wins when present.
+    /// </summary>
+    private static void LogBrowserUrl(WebApplication app)
+    {
+        var url = app.Configuration["Hosting:PublicUrl"] is { Length: > 0 } configured
+            ? configured.TrimEnd('/')
+            : app.Urls.Select(u => WildcardHost().Replace(u, "//localhost")).FirstOrDefault();
+        if (url is null) return; // in-memory test server: nothing is listening
+
+        var service = app.Environment.ApplicationName;
+        if (app.Configuration.GetValue<bool>("ApiDocs:Enabled"))
+            app.Logger.LogInformation("{Service} is up at {Url} (API docs: {Url}/api-docs)", service, url, url);
+        else
+            app.Logger.LogInformation("{Service} is up at {Url}", service, url);
+    }
+
+    [GeneratedRegex(@"//(\[::\]|0\.0\.0\.0|\+|\*)(?=[:/]|$)")]
+    private static partial Regex WildcardHost();
 
     /// <summary>Discovered feature endpoints under /api/v1, health endpoints and, when ApiDocs:Enabled, OpenAPI + Scalar.</summary>
     public static WebApplication MapHorusEndpoints(this WebApplication app, Assembly featureAssembly)

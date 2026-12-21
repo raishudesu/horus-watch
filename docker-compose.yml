@@ -94,6 +94,8 @@ services:
       Auth__Username: ${Auth__Username:-}
       Auth__Password: ${Auth__Password:-}
       Auth__SigningKey: ${Auth__SigningKey:-}
+      # Logged at startup as the browser URL; the container itself only knows port 8080.
+      Hosting__PublicUrl: ${XAPI_PUBLIC_URL:-http://localhost:${XAPI_PORT:-5080}}
       RateLimits__LoginPerMinute: ${RateLimits__LoginPerMinute:-5}
       RateLimits__SubmitPerMinute: ${RateLimits__SubmitPerMinute:-10}
       Serilog__MinimumLevel__Default: ${Serilog__MinimumLevel__Default:-Information}
