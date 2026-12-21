@@ -51,15 +51,29 @@ public class ApiTests(PapiFactory factory) : IClassFixture<PapiFactory>
         var created = await client.PostAsJsonAsync("/api/v1/investigations",
             new { channel = "Sms", content = "Your GCash will be suspended. Verify OTP at bit.ly/gc" });
 
-        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
-        var id = JsonNode.Parse(await created.Content.ReadAsStringAsync())!["id"]!.GetValue<Guid>();
+        Assert.Equal(HttpStatusCode.Accepted, created.StatusCode);
+        var body = JsonNode.Parse(await created.Content.ReadAsStringAsync())!;
+        Assert.Equal("Pending", body["status"]!.GetValue<string>());
+        Assert.Equal($"/api/v1/investigations/{body["id"]}", created.Headers.Location!.ToString());
 
-        var json = JsonNode.Parse(await client.GetStringAsync($"/api/v1/investigations/{id}"))!;
+        // The background worker completes it.
+        var json = await PollUntilSettled(client, body["id"]!.GetValue<Guid>());
         Assert.Equal("Completed", json["status"]!.GetValue<string>());
         Assert.Equal("Medium", json["riskLevel"]!.GetValue<string>());
         Assert.Equal("1.0", json["analysis"]!["contractVersion"]!.GetValue<string>());
         Assert.Equal("fake", json["analysis"]!["model"]!["provider"]!.GetValue<string>());
         Assert.NotEmpty(json["analysis"]!["findings"]!.AsArray());
+    }
+
+    private static async Task<JsonNode> PollUntilSettled(HttpClient client, Guid id)
+    {
+        for (var i = 0; i < 100; i++)
+        {
+            var json = JsonNode.Parse(await client.GetStringAsync($"/api/v1/investigations/{id}"))!;
+            if (json["status"]!.GetValue<string>() != "Pending") return json;
+            await Task.Delay(100);
+        }
+        throw new TimeoutException($"Investigation {id} still Pending after 10 s.");
     }
 
     [Fact]
