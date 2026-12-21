@@ -7,16 +7,17 @@ An AI-assisted scam investigation workstation for the Philippines. Submit a susp
 ## Quick start
 
 ```bash
-cp .env.example .env          # then set POSTGRES_PASSWORD
+cp .env.example .env          # then set POSTGRES_PASSWORD, Auth__Password, Auth__SigningKey
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 ```
 
-Open http://localhost:8080. The first start downloads the model (~2.5 GB); until it finishes, analysis uses rules only.
+Open http://localhost:8080 and sign in with `Auth__Username` / `Auth__Password`. The first start downloads the model (~2.5 GB); until it finishes, analysis uses rules only.
 
 ## Documentation
 
 - [How HORUS works](docs/how-horus-works.md): components and the life of a submission
 - [Setup](docs/setup.md): Docker, local development, configuration, migrations, troubleshooting
+- [From submission to verdict](docs/data-flow.md): one real submission traced through every step, including what the AI receives and returns
 - [How analysis is made](docs/analysis.md): extraction, rules, the AI step, risk scoring
 - [Architecture decisions](docs/architecture/README.md): conventions, trade-offs, roadmap
 
@@ -32,4 +33,4 @@ docker-compose.yml           Production-shaped stack
 docker-compose.dev.yml       Dev overlay (host ports, API docs, auto-migrate)
 ```
 
-**Authentication is not implemented yet. Do not expose XAPI to the public internet.**
+**Sign-in is a single operator account (`Auth__Username` / `Auth__Password` in `.env`); everyone who signs in sees every investigation.** See [the security model](docs/how-horus-works.md#security-model-as-it-stands) before exposing HORUS publicly.

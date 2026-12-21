@@ -18,7 +18,10 @@ These steps must run in order:
    ```bash
    cp .env.example .env
    ```
-2. Open `.env` and set `POSTGRES_PASSWORD` to a long random value. Everything else has working defaults.
+2. Open `.env` and set these to long random values (for example `openssl rand -base64 48`). Everything else has working defaults.
+   - `POSTGRES_PASSWORD`
+   - `Auth__Password`: the password you sign in with, as `Auth__Username` (default `operator`)
+   - `Auth__SigningKey`: at least 32 characters; changing it signs everyone out
 3. Build and start the stack, including the development overlay:
    ```bash
    docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
@@ -27,7 +30,7 @@ These steps must run in order:
    ```bash
    docker compose ps
    ```
-5. Open the app at http://localhost:8080.
+5. Open the app at http://localhost:8080 and sign in with `Auth__Username` and `Auth__Password`.
 
 On first start, `horus-ai-api` downloads the model (`qwen3:4b`, ~2.5 GB) into the `horus-ollama` volume. Until it finishes, investigations still work but use rules only, and PAPI's readiness reports `Degraded`. Follow the download with:
 
@@ -96,9 +99,17 @@ Configuration comes from environment variables (via `.env` under Docker). A doub
 |---|---|---|
 | `XAPI_PORT` | `5080` | Published host port |
 | `PAPI__BaseUrl` | — (required) | How XAPI reaches PAPI, for example `http://horus-process-api:8080` |
-| `PAPI__TimeoutSeconds` | `300` | Per-attempt timeout. Must exceed `AI__TimeoutSeconds × (AI__MaxRetries + 1)` |
+| `PAPI__TimeoutSeconds` | `30` | Per-attempt timeout. Analysis runs in the background, so no call waits for the model |
 | `PAPI__MaxRetries` | `1` | Retries for GET requests only. `POST /investigations` is never retried |
 | `Cors__AllowedOrigins__0` | — (required) | The web app's public origin, for example `http://localhost:8080` |
+| `XAPI_PUBLIC_URL` | `http://localhost:${XAPI_PORT}` | The URL XAPI logs at startup as the one to open in a browser |
+| `Auth__Enabled` | `true` | `false` turns sign-in off: no login screen, and every endpoint is open to anyone who can reach XAPI. XAPI logs a warning at startup. Local use only |
+| `Auth__Username` | — (required when enabled) | The single operator account |
+| `Auth__Password` | — (required when enabled) | At least 12 characters |
+| `Auth__SigningKey` | — (required when enabled) | HMAC key for the JWTs, at least 32 bytes. Rotating it signs everyone out |
+| `Auth__TokenLifetimeMinutes` | `480` | How long a sign-in lasts (5–1440) |
+| `RateLimits__LoginPerMinute` | `5` | Login attempts per client IP per minute |
+| `RateLimits__SubmitPerMinute` | `10` | Submissions per user per minute |
 
 ### PAPI → AI
 
@@ -169,6 +180,18 @@ cd apps/horus-web-app && npm run lint && npm run build  # build requires VITE_HO
 
 No test needs a running model. PAPI tests swap in `FakeInferenceProvider`, and XAPI tests swap in `FakeProcessApi`.
 
+### Model evaluation
+
+`Evals/cases.json` in `Horus.ProcessApi.Tests` holds labelled legitimate and scam messages with the risk each must get: a legitimate one at most `maxRisk`, a scam at least `minRisk`. The evaluation runs them through the real rules and model. It is skipped unless you point it at an Ollama:
+
+```bash
+# with the dev overlay running (Ollama on localhost:11434)
+HORUS_EVAL_AI_URL=http://localhost:11434 dotnet test services/horus-process-api/tests/Horus.ProcessApi.Tests \
+  --filter "FullyQualifiedName~Model_meets" --logger "console;verbosity=detailed"
+```
+
+It prints one line per case (`ok`, `FAIL`, or `KNOWN` for a documented issue) and fails if any case is out of bounds. Set `HORUS_EVAL_MODEL` (default `qwen3:4b`) to compare models. It takes about 10 seconds per case on CPU. Run it after every change to the prompt, the rules or the model, and add a case for every false positive or missed scam you find.
+
 ## Production checklist
 
 - [ ] Run `docker compose up -d --build` **without** the dev overlay.
@@ -178,7 +201,9 @@ No test needs a running model. PAPI tests swap in `FakeInferenceProvider`, and X
 - [ ] Pin `OLLAMA_VERSION`.
 - [ ] If the model runs on a separate VPS, put an authenticating proxy in front of Ollama and set `AI__ApiKey`. Never expose Ollama directly.
 - [ ] Schedule `pg_dump` backups.
-- [ ] **Do not go public until authentication and rate limiting are built.**
+- [ ] Keep `Auth__Enabled=true`, and set strong, unique `Auth__Password` and `Auth__SigningKey` values.
+- [ ] Behind a reverse proxy, the login rate limit sees the proxy's IP for every client. Configure forwarded headers before relying on it.
+- [ ] Remember that everyone shares one account and sees every investigation. Per-user accounts are not built yet.
 
 ## Troubleshooting
 

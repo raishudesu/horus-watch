@@ -46,17 +46,21 @@ Why this split:
 
 ## Life of a submission
 
+For the actual data at every step (the request, the stored row, the exact prompt sent to the model and its raw reply), see [From submission to verdict](data-flow.md).
+
 Here is what happens when someone clicks **Investigate**:
 
+0. **Sign in (once).** The web app sends the operator's username and password to `POST /api/v1/auth/token` and gets a JWT, valid for 8 hours. Every later call carries it as `Authorization: Bearer …`. A call without a valid token gets `401`, and the web app shows the login screen again.
 1. **Browser → XAPI.** The web app sends `POST /api/v1/investigations` with `{ channel, content }`.
-2. **XAPI validates.** The channel must be `Sms`, `Email` or `Url`. The content must not be empty and must be at most 20,000 characters. A bad request gets a `400` with per-field errors, and PAPI is never called.
+2. **XAPI checks the rate limit, then validates.** Each user may submit 10 investigations a minute; more gets `429` with a `Retry-After` header. The channel must be `Sms`, `Email` or `Url`. The content must not be empty and must be at most 20,000 characters. A bad request gets a `400` with per-field errors, and PAPI is never called.
 3. **XAPI → PAPI.** XAPI forwards the request through its typed `ProcessApiClient`. This call is **never retried**, because it creates data and a retry could create a duplicate investigation.
 4. **PAPI validates again.** It is its own trust boundary.
-5. **PAPI saves first.** The submission is stored with status `Pending` before any analysis, so evidence is never lost even if analysis crashes.
-6. **PAPI analyses.** This is extraction, then rules, then the model. See [How analysis is made](analysis.md).
-7. **PAPI completes.** It stores the analysis as JSON, sets the overall risk level, and marks the investigation `Completed`. If something unexpected fails, it marks it `Failed` with a reason instead.
-8. **PAPI → XAPI → browser.** The response is `201 Created` with `{ id, status, riskLevel }`.
-9. **The browser asks for details.** It calls `GET /api/v1/investigations/{id}`. XAPI fetches PAPI's record and **reshapes** it:
+5. **PAPI saves and answers at once.** The submission is stored with status `Pending`, and the response is `202 Accepted` with `{ id, status: "Pending", riskLevel: null }` and a `Location` header. This takes well under a second; nobody waits for the model.
+6. **A background worker analyses it.** `AnalysisWorker` in PAPI takes the oldest `Pending` row, runs extraction, rules and the model (see [How analysis is made](analysis.md)), stores the analysis as JSON with the overall risk level, and marks it `Completed`. If something unexpected fails, it marks it `Failed` with a reason instead.
+   - The row stays locked (`FOR UPDATE SKIP LOCKED`) during the analysis, so two PAPI instances never analyse the same row.
+   - If PAPI crashes mid-analysis, the lock is released and the row is still `Pending`, so it is picked up again after restart.
+   - Investigations are analysed one at a time, oldest first. With the model on CPU, a burst of submissions forms a queue.
+7. **The browser polls for details.** It calls `GET /api/v1/investigations/{id}` every 2 seconds while the status is `Pending`, showing "Analysing". XAPI fetches PAPI's record and **reshapes** it:
    - PAPI's nested `analysis` object is flattened into `indicators`, `ruleFindings` and `aiAssessment`.
    - Model codes become display text: `investment_fraud` becomes "Investment fraud" and `too_good_to_be_true` becomes "too good to be true".
    - The model name is combined into one label, such as "ollama · qwen3:4b".
@@ -79,6 +83,9 @@ Searching history (`GET /api/v1/investigations?term=&channel=&limit=`) follows t
 | PAPI is down | XAPI answers `503` with a ProblemDetails body that includes `traceId`. XAPI `/health/ready` reports `Unhealthy` |
 | PostgreSQL is down | PAPI retries transient connection errors, then fails. PAPI `/health/ready` reports `Unhealthy`, and the browser gets a `503` from XAPI |
 | Analysis throws unexpectedly | The submission is kept and marked `Failed` with `failureReason` |
+| PAPI restarts during an analysis | The row is still `Pending` and is analysed again after the restart |
+| Missing, expired or forged token | XAPI answers `401`; the web app signs out and shows the login screen |
+| Too many logins (5 a minute per IP) or submissions (10 a minute per user) | XAPI answers `429` with `Retry-After` |
 | Required configuration is missing or invalid | The service refuses to start and names the bad key, for example `AI:BaseUrl: must be an absolute http(s) URL` |
 
 ## Tracing a request
@@ -113,4 +120,8 @@ Writes go through EF Core and reads go through Dapper with hand-written, paramet
 - Only the web app and XAPI publish ports. PAPI, PostgreSQL and Ollama are reachable only inside the Docker network.
 - Submitted text is treated as hostile. See [prompt-injection defences](analysis.md#prompt-injection-defences).
 - Secrets come only from `.env` or environment variables, and Compose refuses to start without the required ones.
-- **Not built yet: login, rate limiting, audit log, data retention and redaction.** Until authentication exists, do not expose XAPI to the public internet. Submitted messages may contain personal data covered by the Data Privacy Act of 2012.
+- **Authentication: one operator account.** XAPI checks the username and password from `.env` and issues its own HS256 JWTs, signed with `Auth__SigningKey`. Every `/api/v1` endpoint except login requires a valid token; health checks and API docs do not. PAPI has no authentication of its own and relies on staying inside the Docker network.
+- **Sign-in can be switched off** with `Auth__Enabled=false`, for local use only. The web app then skips the login screen (it asks `GET /api/v1/auth/status`), and every endpoint is open.
+- **Rate limits** at XAPI: logins per client IP (slows password guessing) and submissions per user (each one queues a model run).
+- The web app keeps the token in `sessionStorage`. It is cleared when the tab closes, but any script running on the page could read it.
+- **Not built yet: per-user accounts, audit log, data retention and redaction.** Everyone who signs in shares one account and sees every investigation. Submitted messages may contain personal data covered by the Data Privacy Act of 2012.

@@ -72,11 +72,13 @@ apps/horus-web-app/src/
 ├── features/investigations/
 │   ├── model.ts                         Types shared by the capability (Channel, Status, RiskLevel)
 │   ├── RiskBadge.tsx                    Component shared by the capability
+├── features/auth/login/                 api.ts (POST /auth/token) + LoginForm.tsx
 │   ├── create-investigation/            api.ts (POST) + CreateInvestigationForm.tsx
 │   ├── get-investigation/               api.ts (GET by id, detail DTO types) + InvestigationDetail.tsx
 │   └── search-investigations/           api.ts (GET list) + InvestigationHistory.tsx
 ├── shared/                              Cross-cutting, no business logic
-│   ├── api/http.ts                      The only place that knows the API base URL and error format
+│   ├── api/http.ts                      The only place that knows the API base URL, error format and auth header
+│   ├── api/auth.ts                      Access-token store (sessionStorage) and the useAuthToken hook
 │   ├── lib/format.ts
 │   └── components/HorusEye.tsx
 ├── components/ui/                       shadcn/ui components (generated; do not hand-edit)
@@ -95,10 +97,11 @@ Rules:
 
 | Project | Covers | External needs |
 |---|---|---|
-| `Horus.ProcessApi.Tests` | Extraction, rules, `Analyzer` (risk combination, model-down fallback), prompt parsing and injection markers, Ollama provider against a stub, options validation, endpoint discovery, and full API tests on **real PostgreSQL** (Testcontainers): create, get, search including wildcard escaping, 404, validation, health, OpenAPI | Docker |
-| `Horus.BackendApi.Tests` | UI DTO mapping, validators, API tests with `FakeProcessApi` (400 before any PAPI call, 404, 503 on outage, no leaked PAPI shape), the real typed client and resilience pipeline against a stub (**POST never retried, GET retried**, query encoding), fail-fast config | none |
+| `Horus.ProcessApi.Tests` | Extraction, rules, `Analyzer` (risk combination, model-down fallback), prompt parsing and injection markers, Ollama provider against a stub, options validation, endpoint discovery, and full API tests on **real PostgreSQL** (Testcontainers): create returns `202 Pending` and the background worker completes it, get, search including wildcard escaping, 404, validation, health, OpenAPI | Docker |
+| `Horus.BackendApi.Tests` | UI DTO mapping, validators, API tests with `FakeProcessApi` (400 before any PAPI call, 404, 503 on outage, no leaked PAPI shape), auth (401 without a token, wrong password, forged token, weak config refused), login rate limit (429), the real typed client and resilience pipeline against a stub (**POST never retried, GET retried**, query encoding), fail-fast config | none |
+| Model evaluation (`EvalTests`, opt-in) | `Evals/cases.json` through the real rules and model; each case must land inside its risk bounds | a running Ollama |
 
-No test needs a running model.
+No regular test needs a running model.
 
 ## Deployment shape
 
@@ -120,8 +123,9 @@ The Compose files set this up:
 
 ## Roadmap
 
-1. Authentication and authorization (at XAPI), rate limiting, audit log.
-2. Async analysis: a background worker plus job status, using the existing `Pending` state.
-3. Indicator tables and correlation ("seen in N other investigations").
-4. Similarity (pgvector embeddings) and campaign grouping (Cases).
-5. Dashboard and threat monitoring; AI Lab (prompt versions, evaluation set, false-positive tracking).
+Done: single-operator JWT auth and rate limits at XAPI; background analysis worker; model evaluation set.
+
+1. Per-user accounts (or an identity provider) with investigations scoped to their owner; audit log; token in an HttpOnly cookie instead of `sessionStorage`.
+2. Indicator tables and correlation ("seen in N other investigations").
+3. Similarity (pgvector embeddings) and campaign grouping (Cases).
+4. Dashboard and threat monitoring; AI Lab beyond the evaluation set (prompt versions, false-positive tracking from analyst feedback).

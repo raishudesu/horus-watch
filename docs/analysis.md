@@ -9,6 +9,8 @@ content ─► 1. Extract indicators ─► 2. Deterministic rules ─► 3. Mod
 
 The design principle: **rules are evidence, the model is a hypothesis.** Rules are fixed, repeatable, and quote the exact text they matched. The model can add an opinion and raise the overall risk, but it can never remove or override a rule finding.
 
+For a worked example with the real request sent to the model and its raw reply, see [From submission to verdict](data-flow.md).
+
 ## 1. Indicator extraction
 
 `IndicatorExtractor` finds and normalises four kinds of indicator. It uses regular expressions only; no network calls are made.
@@ -157,7 +159,7 @@ XAPI does not pass this object to the browser as-is. It flattens it into `indica
 
 ## Performance
 
-On CPU, `qwen3:4b` takes about **30 seconds** per analysis. Extraction and rules take milliseconds. The request waits for the model, which is why XAPI's `PAPI__TimeoutSeconds` (300) must exceed PAPI's AI budget: `AI__TimeoutSeconds × (AI__MaxRetries + 1)`. A GPU or a smaller model cuts this sharply. The `Pending` status exists so analysis can later move to a background job without changing the schema.
+On CPU, `qwen3:4b` takes about **10–30 seconds** per analysis. Extraction and rules take milliseconds. Analysis runs in PAPI's background `AnalysisWorker`, not in the request: the submit call returns `Pending` at once and the web app polls until the investigation is `Completed`. The worker analyses one investigation at a time, so with the model on CPU a burst of submissions queues up. A GPU or a smaller model cuts this sharply.
 
 ## Known limits
 
@@ -173,8 +175,9 @@ On CPU, `qwen3:4b` takes about **30 seconds** per analysis. Extraction and rules
 
 | To… | Edit |
 |---|---|
-| Add a rule | `RiskRules.cs`: yield a new `Finding` with a new stable code, then add a case to `RiskRulesTests` |
+| Add a rule | `RiskRules.cs`: yield a new `Finding` with a new stable code, then add a case to `RiskRulesTests` and run the [model evaluation](setup.md#model-evaluation) |
+| Record a false positive or missed scam | Add it to `Evals/cases.json` in `Horus.ProcessApi.Tests` with `maxRisk` (legitimate) or `minRisk` (scam) |
 | Recognise a new indicator type | `IndicatorExtractor.cs` and the `IndicatorType` enum in `Analysis.cs` |
-| Change the prompt, categories or tactics | `Inference/AssessmentPrompt.cs`. Keep `summary` and `tactics` before the verdict fields |
+| Change the prompt, categories or tactics | `Inference/AssessmentPrompt.cs`. Keep `summary` and `tactics` before the verdict fields. Then run the [model evaluation](setup.md#model-evaluation) |
 | Use another model | Set `AI__Model` and `AI__ModelVersion`; no code change needed (see [setup](setup.md#changing-the-model)) |
 | Use another runtime (llama.cpp, a hosted API) | Implement `IInferenceProvider`, register it in `InferenceRegistration.cs`, and add its name to `AiOptionsValidator.SupportedProviders` |
