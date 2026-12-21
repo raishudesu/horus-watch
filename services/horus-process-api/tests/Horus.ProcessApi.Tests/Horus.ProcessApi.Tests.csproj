@@ -20,4 +20,7 @@
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Testcontainers.PostgreSql" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="Evals\cases.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
