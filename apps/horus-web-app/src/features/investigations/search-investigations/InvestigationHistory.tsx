@@ -90,7 +90,7 @@ export function InvestigationHistory({ selectedId, onSelect, refreshKey }: Props
                       {item.channel} · {formatTime(item.createdAt)}
                     </span>
                     {item.status === 'Failed' ? (
-                      <span className="micro-label text-foreground">Failed</span>
+                      <span className="micro-label text-destructive">Failed</span>
                     ) : item.status === 'Pending' ? (
                       <span className="micro-label flex items-center gap-1.5">
                         <span aria-hidden="true" className="animate-status size-1.5 rounded-full bg-current" />

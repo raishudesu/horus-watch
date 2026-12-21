@@ -10,7 +10,7 @@
 /*
  * HORUS minimal design system (after bryl-minimal): monochrome UI.
  * Emphasis comes from inversion (ink chip on paper), typography and halftone texture.
- * The only color is the risk scale (--risk-*), used on risk badges and nowhere else.
+ * Color is reserved for meaning: the risk scale (--risk-*) on risk badges, and --error on errors and invalid fields.
  * One ramp, two themes: .dark on <html> re-maps the same roles (see shared/lib/theme.ts).
  */
 :root {
@@ -34,6 +34,7 @@
   --risk-medium: #a16207;
   --risk-low: #15803d;
   --risk-none: #1d4ed8;
+  --error: #dc2626;
   --elev-rest: 0 8px 22px -14px rgb(0 0 0 / 0.25);
   --elev-lift: 0 18px 36px -20px rgb(0 0 0 / 0.4);
 }
@@ -58,12 +59,13 @@
   --risk-medium: #facc15;
   --risk-low: #4ade80;
   --risk-none: #60a5fa;
+  --error: #f87171;
   /* Shadows nearly vanish in the dark; borders carry the structure. */
   --elev-rest: 0 8px 22px -14px rgb(0 0 0 / 0.5);
   --elev-lift: 0 18px 36px -20px rgb(0 0 0 / 0.6);
 }
 
-/* shadcn roles mapped onto the ramp. Errors are ink too: they carry an icon and text, never color alone. */
+/* shadcn roles mapped onto the ramp. Errors are red but always carry an icon and text, never color alone. */
 :root,
 .dark {
   --background: var(--paper);
@@ -80,7 +82,7 @@
   --muted-foreground: var(--gray-500);
   --accent: var(--gray-100);
   --accent-foreground: var(--ink);
-  --destructive: var(--ink);
+  --destructive: var(--error);
   --border: var(--gray-200);
   --input: var(--gray-200);
   --ring: var(--gray-400);
