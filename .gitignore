@@ -1,0 +1,21 @@
+# .NET
+bin/
+obj/
+*.user
+TestResults/
+
+# Node
+node_modules/
+dist/
+
+# Environment (keep only the documented example)
+.env
+.env.*
+!.env.example
+!apps/horus-web-app/.env.development
+
+# Editors / OS
+.vs/
+.vscode/*
+.idea/
+.DS_Store

@@ -1,0 +1,10 @@
+**/bin
+**/obj
+**/node_modules
+**/dist
+apps/
+docs/
+.git
+.env
+.env.*
+!.env.example
