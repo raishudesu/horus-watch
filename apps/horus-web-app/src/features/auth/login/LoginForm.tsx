@@ -30,7 +30,7 @@ export function LoginForm() {
   return (
     <Card className="w-full max-w-sm">
       <CardHeader>
-        <CardTitle>Sign in</CardTitle>
+        <CardTitle className="font-pixel text-3xl leading-none font-normal">sign in</CardTitle>
         <CardDescription>Investigations are private evidence. Sign in with the operator account.</CardDescription>
       </CardHeader>
       <CardContent>
@@ -56,7 +56,7 @@ export function LoginForm() {
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
-          <Button type="submit" disabled={busy} className="h-11 w-full font-semibold">
+          <Button type="submit" disabled={busy} className="h-10 w-full">
             {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
             {busy ? 'Signing in…' : 'Sign in'}
           </Button>

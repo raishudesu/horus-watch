@@ -82,7 +82,7 @@ export function CreateInvestigationForm({ onCreated }: { onCreated: (id: string)
           aria-describedby="content-help"
           className="resize-y font-mono text-sm leading-relaxed"
         />
-        <p id="content-help" className="text-xs text-muted-foreground">
+        <p id="content-help" className="text-xs text-gray-500">
           Treated as private evidence. Do not include passwords or OTPs you still use.
         </p>
       </div>
@@ -94,7 +94,7 @@ export function CreateInvestigationForm({ onCreated }: { onCreated: (id: string)
         </Alert>
       )}
 
-      <Button type="submit" disabled={busy} className="h-11 w-full font-semibold">
+      <Button type="submit" disabled={busy} className="h-10 w-full">
         {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
         {busy ? 'Investigating…' : 'Investigate'}
       </Button>

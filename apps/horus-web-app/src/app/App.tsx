@@ -1,7 +1,7 @@
 import { LogOut } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Separator } from '@/components/ui/separator'
+import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer'
 import { getAuthStatus } from '@/features/auth/get-auth-status/api'
 import { LoginForm } from '@/features/auth/login/LoginForm'
 import { CreateInvestigationForm } from '@/features/investigations/create-investigation/CreateInvestigationForm'
@@ -9,6 +9,8 @@ import { InvestigationDetail } from '@/features/investigations/get-investigation
 import { InvestigationHistory } from '@/features/investigations/search-investigations/InvestigationHistory'
 import { setToken, useAuthToken } from '@/shared/api/auth'
 import { HorusEye } from '@/shared/components/HorusEye'
+import { ThemeToggle } from '@/shared/components/ThemeToggle'
+import { useMediaQuery } from '@/shared/lib/use-media-query'
 
 /** App shell: composes the slices and owns only cross-slice state (auth, selection, refresh). */
 export default function App() {
@@ -24,12 +26,13 @@ export default function App() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center gap-3 border-b bg-card px-4 py-3">
-        <HorusEye className="text-primary" />
-        <div className="flex-1">
-          <h1 className="text-lg font-semibold tracking-[0.2em]">HORUS</h1>
-          <p className="text-xs text-muted-foreground">See through deception. Protect what matters.</p>
+      <header className="flex items-center gap-3 border-b bg-background/90 px-4 py-3 backdrop-blur lg:px-6">
+        <HorusEye className="size-6" />
+        <div className="flex flex-1 flex-wrap items-baseline gap-x-3">
+          <h1 className="font-pixel text-2xl leading-none">horus</h1>
+          <p className="micro-label hidden sm:block">See through deception. Protect what matters.</p>
         </div>
+        <ThemeToggle />
         {authEnabled && token && (
           <Button variant="ghost" size="sm" onClick={() => setToken(null)}>
             <LogOut aria-hidden="true" />
@@ -51,38 +54,71 @@ export default function App() {
 
 function Workspace() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  // Latest open state for onOpenChangeComplete: a pick during the close animation must not be cleared.
+  const drawerOpenRef = useRef(false)
+  const openDrawer = useCallback((open: boolean) => {
+    drawerOpenRef.current = open
+    setDrawerOpen(open)
+  }, [])
+  const select = useCallback(
+    (id: string) => {
+      setSelectedId(id)
+      openDrawer(true)
+    },
+    [openDrawer],
+  )
   const [refreshKey, setRefreshKey] = useState(0)
   const refreshHistory = useCallback(() => setRefreshKey((n) => n + 1), [])
+  // Matches Tailwind's lg breakpoint, where the detail pane sits beside the sidebar.
+  const wide = useMediaQuery('(min-width: 1024px)')
 
   return (
-    <>
+    <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+      <aside className="flex min-h-0 flex-1 flex-col gap-6 p-4 lg:w-[26rem] lg:flex-none lg:shrink-0 lg:border-r lg:p-6">
+        <section aria-labelledby="new-title">
+          <h2 id="new-title" className="section-label mb-4">01 — new investigation</h2>
+          <CreateInvestigationForm
+            onCreated={(id) => {
+              select(id)
+              refreshHistory()
+            }}
+          />
+        </section>
+        <InvestigationHistory selectedId={selectedId} onSelect={select} refreshKey={refreshKey} />
+      </aside>
 
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <aside className="flex min-h-0 flex-col gap-4 bg-card p-4 lg:w-[26rem] lg:shrink-0 lg:border-r">
-          <section aria-labelledby="new-title">
-            <h2 id="new-title" className="mb-3 font-semibold">New investigation</h2>
-            <CreateInvestigationForm
-              onCreated={(id) => {
-                setSelectedId(id)
-                refreshHistory()
-              }}
-            />
-          </section>
-          <Separator />
-          <InvestigationHistory selectedId={selectedId} onSelect={setSelectedId} refreshKey={refreshKey} />
-        </aside>
-
+      {wide ? (
         <main className="min-h-0 flex-1 overflow-y-auto">
           {selectedId ? (
             <InvestigationDetail key={selectedId} id={selectedId} onSettled={refreshHistory} />
           ) : (
-            <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center text-muted-foreground">
-              <HorusEye className="size-12 text-primary/60" />
-              <p className="max-w-sm text-sm">Submit a suspicious SMS, email or link, or pick a past investigation to review its evidence.</p>
+            <div className="relative flex h-full flex-col items-center justify-center gap-4 p-8 text-center">
+              <div aria-hidden="true" className="halftone absolute inset-x-0 top-1/2 mx-auto h-72 max-w-xl -translate-y-1/2 opacity-40" />
+              <HorusEye className="relative size-12" />
+              <p className="relative max-w-sm text-sm text-muted-foreground">
+                Submit a suspicious SMS, email or link, or pick a past investigation to review its evidence.
+              </p>
             </div>
           )}
         </main>
-      </div>
-    </>
+      ) : (
+        // Below lg the sidebar fills the screen and the selected investigation opens in a bottom drawer.
+        // The selection clears only after the close animation, so the content does not vanish mid-slide.
+        <Drawer
+          showSwipeHandle
+          open={drawerOpen}
+          onOpenChange={openDrawer}
+          onOpenChangeComplete={(open) => !open && !drawerOpenRef.current && setSelectedId(null)}
+        >
+          <DrawerContent>
+            <DrawerTitle className="sr-only">Investigation</DrawerTitle>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              {selectedId && <InvestigationDetail key={selectedId} id={selectedId} onSettled={refreshHistory} />}
+            </div>
+          </DrawerContent>
+        </Drawer>
+      )}
+    </div>
   )
 }

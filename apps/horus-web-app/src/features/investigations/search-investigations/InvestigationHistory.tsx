@@ -22,29 +22,34 @@ export function InvestigationHistory({ selectedId, onSelect, refreshKey }: Props
   const [term, setTerm] = useState('')
   const [items, setItems] = useState<InvestigationSummary[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [tick, setTick] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
+    let poll: ReturnType<typeof setTimeout> | undefined
     // Debounce typing; abort stale requests so results never arrive out of order.
     const timer = setTimeout(() => {
       searchInvestigations(term, controller.signal)
         .then((r) => {
           setItems(r.items)
           setError(null)
+          // Poll while any row is still analysing, so it settles even when no detail view is open.
+          if (r.items.some((i) => i.status === 'Pending')) poll = setTimeout(() => setTick((n) => n + 1), 2000)
         })
         .catch((e) => !controller.signal.aborted && setError(errorMessage(e, 'Could not load history.')))
     }, 250)
     return () => {
       clearTimeout(timer)
+      clearTimeout(poll)
       controller.abort()
     }
-  }, [term, refreshKey])
+  }, [term, refreshKey, tick])
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex items-baseline justify-between">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Investigation history</h2>
-        {items && <span className="text-xs text-muted-foreground">{items.length} shown</span>}
+        <h2 className="section-label">02 — history</h2>
+        {items && <span className="micro-label">{items.length} shown</span>}
       </div>
 
       <div className="relative">
@@ -82,22 +87,25 @@ export function InvestigationHistory({ selectedId, onSelect, refreshKey }: Props
                   aria-current={selectedId === item.id}
                   className={cn(
                     'w-full cursor-pointer rounded-lg px-3 py-2.5 text-left transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                    selectedId === item.id ? 'bg-accent ring-1 ring-primary/50' : 'hover:bg-accent/60',
+                    selectedId === item.id ? 'bg-accent ring-1 ring-gray-300' : 'hover:bg-accent/60',
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs text-muted-foreground">
+                    <span className="micro-label">
                       {item.channel} · {formatTime(item.createdAt)}
                     </span>
                     {item.status === 'Failed' ? (
-                      <span className="text-xs text-destructive">Failed</span>
+                      <span className="micro-label text-destructive">Failed</span>
                     ) : item.status === 'Pending' ? (
-                      <span className="text-xs text-muted-foreground">Analysing…</span>
+                      <span className="micro-label flex items-center gap-1.5">
+                        <span aria-hidden="true" className="animate-status size-1.5 rounded-full bg-current" />
+                        Analysing
+                      </span>
                     ) : (
                       <RiskBadge level={item.riskLevel} />
                     )}
                   </div>
-                  <p className="mt-1 line-clamp-2 font-mono text-xs leading-relaxed text-foreground/90">{item.preview}</p>
+                  <p className="mt-1 line-clamp-2 font-mono text-xs leading-relaxed text-foreground/80">{item.preview}</p>
                 </button>
               </li>
             ))}
