@@ -1,5 +1,5 @@
 import { LogOut } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer'
 import { getAuthStatus } from '@/features/auth/get-auth-status/api'
@@ -55,10 +55,19 @@ export default function App() {
 function Workspace() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const select = useCallback((id: string) => {
-    setSelectedId(id)
-    setDrawerOpen(true)
+  // Latest open state for onOpenChangeComplete: a pick during the close animation must not be cleared.
+  const drawerOpenRef = useRef(false)
+  const openDrawer = useCallback((open: boolean) => {
+    drawerOpenRef.current = open
+    setDrawerOpen(open)
   }, [])
+  const select = useCallback(
+    (id: string) => {
+      setSelectedId(id)
+      openDrawer(true)
+    },
+    [openDrawer],
+  )
   const [refreshKey, setRefreshKey] = useState(0)
   const refreshHistory = useCallback(() => setRefreshKey((n) => n + 1), [])
   // Matches Tailwind's lg breakpoint, where the detail pane sits beside the sidebar.
@@ -99,8 +108,8 @@ function Workspace() {
         <Drawer
           showSwipeHandle
           open={drawerOpen}
-          onOpenChange={setDrawerOpen}
-          onOpenChangeComplete={(open) => !open && setSelectedId(null)}
+          onOpenChange={openDrawer}
+          onOpenChangeComplete={(open) => !open && !drawerOpenRef.current && setSelectedId(null)}
         >
           <DrawerContent>
             <DrawerTitle className="sr-only">Investigation</DrawerTitle>
