@@ -2,7 +2,6 @@ import { AlertCircle, Info, Loader2, Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { errorMessage } from '@/shared/api/http'
@@ -63,128 +62,111 @@ export function InvestigationDetail({ id, onSettled }: { id: string; onSettled?:
 
   const ai = data.aiAssessment
   return (
-    <article className="space-y-5 p-4 sm:p-6" aria-labelledby="detail-title">
-      <header className="flex flex-wrap items-start justify-between gap-4">
+    <article className="stagger mx-auto max-w-2xl space-y-10 p-4 sm:p-8" aria-labelledby="detail-title">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">
+          <p className="micro-label">
             {data.channel} · {formatTime(data.createdAt)} · {data.status}
           </p>
-          <h2 id="detail-title" className="mt-1 font-mono text-sm text-muted-foreground">
-            Case {data.id.slice(0, 8)}
+          <h2 id="detail-title" className="mt-2 font-pixel text-5xl leading-none">
+            case <span className="text-gray-400">{data.id.slice(0, 8)}</span>
           </h2>
         </div>
         {data.status === 'Completed' && <RiskBadge level={data.riskLevel} size="lg" />}
       </header>
 
-      <Alert>
-        <Info />
-        <AlertDescription>
-          <p>
-            Risk reflects the evidence below. <strong className="text-foreground">“No signals found” does not mean safe</strong>: new
-            scams often have no prior reports. Rule findings are deterministic; the AI section is a hypothesis to verify.
-          </p>
-        </AlertDescription>
-      </Alert>
-
-      {data.status === 'Pending' && (
-        <Alert aria-live="polite">
-          <Loader2 className="animate-spin" />
-          <AlertTitle>Analysing</AlertTitle>
-          <AlertDescription>Running rules and the AI model. This usually takes under a minute; the page updates by itself.</AlertDescription>
+      <div className="space-y-3">
+        <Alert>
+          <Info />
+          <AlertDescription>
+            <p>
+              Risk reflects the evidence below. <strong className="text-foreground">“No signals found” does not mean safe</strong>: new
+              scams often have no prior reports. Rule findings are deterministic; the AI section is a hypothesis to verify.
+            </p>
+          </AlertDescription>
         </Alert>
-      )}
 
-      {data.status === 'Failed' && (
-        <Alert variant="destructive">
-          <AlertCircle />
-          <AlertTitle>Analysis did not complete</AlertTitle>
-          <AlertDescription>{data.failureReason ?? 'Unknown error.'} The submission was saved.</AlertDescription>
-        </Alert>
-      )}
+        {data.status === 'Pending' && (
+          <Alert aria-live="polite">
+            <Loader2 className="animate-spin" />
+            <AlertTitle>Analysing</AlertTitle>
+            <AlertDescription>Running rules and the AI model. This usually takes under a minute; the page updates by itself.</AlertDescription>
+          </Alert>
+        )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Submitted content</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <pre className="max-h-64 overflow-auto rounded-md bg-background p-4 font-mono text-sm leading-relaxed break-words whitespace-pre-wrap ring-1 ring-border">
-            {data.content}
-          </pre>
-        </CardContent>
-      </Card>
+        {data.status === 'Failed' && (
+          <Alert variant="destructive">
+            <AlertCircle />
+            <AlertTitle>Analysis did not complete</AlertTitle>
+            <AlertDescription>{data.failureReason ?? 'Unknown error.'} The submission was saved.</AlertDescription>
+          </Alert>
+        )}
+      </div>
+
+      <Section n="01" title="submitted content">
+        <pre className="max-h-64 overflow-auto rounded-lg border bg-gray-50 p-4 font-mono text-[13px] leading-relaxed break-words whitespace-pre-wrap">
+          {data.content}
+        </pre>
+      </Section>
 
       {data.status === 'Completed' && (
         <>
-          <Card>
-            <CardHeader>
-              <CardTitle>Indicators</CardTitle>
-              <CardDescription>{data.indicators.length} extracted</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {data.indicators.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No phone numbers, emails, domains or links found.</p>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Type</TableHead>
-                      <TableHead>Value</TableHead>
-                      <TableHead>Normalized</TableHead>
+          <Section n="02" title="indicators" meta={`${data.indicators.length} extracted`}>
+            {data.indicators.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No phone numbers, emails, domains or links found.</p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="micro-label">Type</TableHead>
+                    <TableHead className="micro-label">Value</TableHead>
+                    <TableHead className="micro-label">Normalized</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.indicators.map((i) => (
+                    <TableRow key={`${i.type}:${i.normalized}`}>
+                      <TableCell className="text-muted-foreground">{i.type}</TableCell>
+                      <TableCell className="font-mono text-[13px] break-all whitespace-normal">{i.value}</TableCell>
+                      <TableCell className="font-mono text-[13px] break-all whitespace-normal text-muted-foreground">{i.normalized}</TableCell>
                     </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {data.indicators.map((i) => (
-                      <TableRow key={`${i.type}:${i.normalized}`}>
-                        <TableCell className="text-muted-foreground">{i.type}</TableCell>
-                        <TableCell className="font-mono break-all whitespace-normal">{i.value}</TableCell>
-                        <TableCell className="font-mono break-all whitespace-normal text-muted-foreground">{i.normalized}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Rule findings</CardTitle>
-              <CardDescription>Deterministic · each cites the text that triggered it</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {data.ruleFindings.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No rule matched. This is not evidence that the content is legitimate.</p>
-              ) : (
-                <ul className="space-y-2">
-                  {data.ruleFindings.map((f) => (
-                    <li key={f.code + f.evidence} className="rounded-lg bg-muted p-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-sm font-medium">{f.description}</span>
-                        <RiskBadge level={f.severity} />
-                      </div>
-                      <p className="mt-1.5 text-xs text-muted-foreground">
-                        <span className="font-mono">{f.code}</span> · evidence: <q className="font-mono break-all text-primary">{f.evidence}</q>
-                      </p>
-                    </li>
                   ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
+                </TableBody>
+              </Table>
+            )}
+          </Section>
 
-          <Card className="border-dashed border-primary/40">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Sparkles className="size-4 text-primary" aria-hidden="true" />
-                AI assessment
-              </CardTitle>
-              <CardDescription>Unverified hypothesis</CardDescription>
-            </CardHeader>
-            <CardContent>
+          <Section n="03" title="rule findings" meta="Deterministic · each cites its trigger">
+            {data.ruleFindings.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No rule matched. This is not evidence that the content is legitimate.</p>
+            ) : (
+              <ul className="divide-y">
+                {data.ruleFindings.map((f) => (
+                  <li key={f.code + f.evidence} className="py-3 first:pt-0 last:pb-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-sm font-medium">{f.description}</span>
+                      <RiskBadge level={f.severity} />
+                    </div>
+                    <p className="mt-1.5 text-xs text-muted-foreground">
+                      <span className="font-mono">{f.code}</span> · evidence:{' '}
+                      <q className="font-mono break-all text-foreground underline decoration-foreground/25 underline-offset-2">{f.evidence}</q>
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+
+          <Section n="04" title="ai assessment" meta="Unverified hypothesis">
+            {/* Dashed frame: the one section that is a guess, not evidence. */}
+            <div className="rounded-xl border border-dashed border-gray-300 p-5">
               {ai ? (
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-sm font-medium">{ai.category}</span>
+                    <span className="flex items-center gap-2 text-sm font-medium">
+                      <Sparkles className="size-4" aria-hidden="true" />
+                      {ai.category}
+                    </span>
                     <RiskBadge level={ai.riskLevel} />
                   </div>
                   <p className="text-sm leading-relaxed">{ai.summary}</p>
@@ -197,15 +179,31 @@ export function InvestigationDetail({ id, onSettled }: { id: string; onSettled?:
                       ))}
                     </ul>
                   )}
-                  <p className="font-mono text-xs text-muted-foreground">{ai.modelName}</p>
+                  <p className="micro-label">{ai.modelName}</p>
                 </div>
               ) : (
                 <p className="text-sm text-muted-foreground">{data.aiUnavailableReason ?? 'No model assessment.'}</p>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </Section>
         </>
       )}
     </article>
+  )
+}
+
+/** Numbered section separated by a hairline: "01 — indicators". */
+function Section({ n, title, meta, children }: { n: string; title: string; meta?: string; children: React.ReactNode }) {
+  const id = `section-${n}`
+  return (
+    <section aria-labelledby={id} className="border-t pt-5">
+      <div className="mb-4 flex items-baseline justify-between gap-4">
+        <h3 id={id} className="section-label">
+          {n} — {title}
+        </h3>
+        {meta && <span className="micro-label">{meta}</span>}
+      </div>
+      {children}
+    </section>
   )
 }
