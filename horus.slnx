@@ -1,0 +1,20 @@
+<Solution>
+  <Folder Name="/services/" />
+  <Folder Name="/services/horus-backend-api/" />
+  <Folder Name="/services/horus-backend-api/src/">
+    <Project Path="services/horus-backend-api/src/Horus.BackendApi/Horus.BackendApi.csproj" />
+  </Folder>
+  <Folder Name="/services/horus-backend-api/tests/">
+    <Project Path="services/horus-backend-api/tests/Horus.BackendApi.Tests/Horus.BackendApi.Tests.csproj" />
+  </Folder>
+  <Folder Name="/services/horus-process-api/" />
+  <Folder Name="/services/horus-process-api/src/">
+    <Project Path="services/horus-process-api/src/Horus.ProcessApi/Horus.ProcessApi.csproj" />
+  </Folder>
+  <Folder Name="/services/horus-process-api/tests/">
+    <Project Path="services/horus-process-api/tests/Horus.ProcessApi.Tests/Horus.ProcessApi.Tests.csproj" />
+  </Folder>
+  <Folder Name="/services/shared/">
+    <Project Path="services/shared/Horus.BuildingBlocks/Horus.BuildingBlocks.csproj" />
+  </Folder>
+</Solution>
