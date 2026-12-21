@@ -91,6 +91,8 @@ export function InvestigationHistory({ selectedId, onSelect, refreshKey }: Props
                     </span>
                     {item.status === 'Failed' ? (
                       <span className="text-xs text-destructive">Failed</span>
+                    ) : item.status === 'Pending' ? (
+                      <span className="text-xs text-muted-foreground">Analysing…</span>
                     ) : (
                       <RiskBadge level={item.riskLevel} />
                     )}

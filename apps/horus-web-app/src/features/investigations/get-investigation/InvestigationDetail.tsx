@@ -1,4 +1,4 @@
-import { AlertCircle, Info, Sparkles } from 'lucide-react'
+import { AlertCircle, Info, Loader2, Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -10,20 +10,37 @@ import { formatTime } from '@/shared/lib/format'
 import { RiskBadge } from '../RiskBadge'
 import { getInvestigation, type Investigation } from './api'
 
-/** Remount per id (key={id}) so state starts empty for each investigation. */
-export function InvestigationDetail({ id }: { id: string }) {
+const pollMs = 2000
+
+/**
+ * Remount per id (key={id}) so state starts empty for each investigation.
+ * Polls while the background analysis is Pending; onSettled fires once it finishes so the history can refresh.
+ */
+export function InvestigationDetail({ id, onSettled }: { id: string; onSettled?: () => void }) {
   const [data, setData] = useState<Investigation | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
-    getInvestigation(id)
-      .then((d) => !cancelled && setData(d))
-      .catch((e) => !cancelled && setError(errorMessage(e, 'Could not load investigation.')))
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let sawPending = false
+    const load = () =>
+      getInvestigation(id)
+        .then((d) => {
+          if (cancelled) return
+          setData(d)
+          if (d.status === 'Pending') {
+            sawPending = true
+            timer = setTimeout(load, pollMs)
+          } else if (sawPending) onSettled?.()
+        })
+        .catch((e) => !cancelled && setError(errorMessage(e, 'Could not load investigation.')))
+    load()
     return () => {
       cancelled = true
+      clearTimeout(timer)
     }
-  }, [id])
+  }, [id, onSettled])
 
   if (error)
     return (
@@ -56,7 +73,7 @@ export function InvestigationDetail({ id }: { id: string }) {
             Case {data.id.slice(0, 8)}
           </h2>
         </div>
-        <RiskBadge level={data.riskLevel} size="lg" />
+        {data.status === 'Completed' && <RiskBadge level={data.riskLevel} size="lg" />}
       </header>
 
       <Alert>
@@ -68,6 +85,14 @@ export function InvestigationDetail({ id }: { id: string }) {
           </p>
         </AlertDescription>
       </Alert>
+
+      {data.status === 'Pending' && (
+        <Alert aria-live="polite">
+          <Loader2 className="animate-spin" />
+          <AlertTitle>Analysing</AlertTitle>
+          <AlertDescription>Running rules and the AI model. This usually takes under a minute; the page updates by itself.</AlertDescription>
+        </Alert>
+      )}
 
       {data.status === 'Failed' && (
         <Alert variant="destructive">
