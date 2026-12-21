@@ -22,23 +22,28 @@ export function InvestigationHistory({ selectedId, onSelect, refreshKey }: Props
   const [term, setTerm] = useState('')
   const [items, setItems] = useState<InvestigationSummary[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [tick, setTick] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
+    let poll: ReturnType<typeof setTimeout> | undefined
     // Debounce typing; abort stale requests so results never arrive out of order.
     const timer = setTimeout(() => {
       searchInvestigations(term, controller.signal)
         .then((r) => {
           setItems(r.items)
           setError(null)
+          // Poll while any row is still analysing, so it settles even when no detail view is open.
+          if (r.items.some((i) => i.status === 'Pending')) poll = setTimeout(() => setTick((n) => n + 1), 2000)
         })
         .catch((e) => !controller.signal.aborted && setError(errorMessage(e, 'Could not load history.')))
     }, 250)
     return () => {
       clearTimeout(timer)
+      clearTimeout(poll)
       controller.abort()
     }
-  }, [term, refreshKey])
+  }, [term, refreshKey, tick])
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
