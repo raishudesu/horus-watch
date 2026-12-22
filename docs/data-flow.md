@@ -296,7 +296,7 @@ If something unexpected breaks (not a model failure, which is handled above), th
 
 ## 12. PAPI reads it back
 
-While the browser waits, it calls `GET /api/v1/investigations/{id}` every 2 seconds. XAPI forwards each call to PAPI, which reads the row with Dapper and returns it close to its stored shape: the columns plus the parsed `analysis` object from step 11.
+When the worker commits the result, it publishes `{"id":…,"status":"Completed"}` on the Redis channel `horus:investigations:settled`. XAPI relays it to the browser as a `settled` server-sent event on `GET /api/v1/investigations/events`, and the browser then calls `GET /api/v1/investigations/{id}`. XAPI forwards that call to PAPI, which reads the row with Dapper and returns it close to its stored shape: the columns plus the parsed `analysis` object from step 11.
 
 ```json
 {

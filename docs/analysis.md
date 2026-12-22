@@ -159,7 +159,7 @@ XAPI does not pass this object to the browser as-is. It flattens it into `indica
 
 ## Performance
 
-On CPU, `qwen3:4b` takes about **10–30 seconds** per analysis. Extraction and rules take milliseconds. Analysis runs in PAPI's background `AnalysisWorker`, not in the request: the submit call returns `Pending` at once and the web app polls until the investigation is `Completed`. The worker analyses one investigation at a time, so with the model on CPU a burst of submissions queues up. A GPU or a smaller model cuts this sharply.
+On CPU, `qwen3:4b` takes about **10–30 seconds** per analysis. Extraction and rules take milliseconds. Analysis runs in PAPI's background `AnalysisWorker`, not in the request: the submit call returns `Pending` at once and when the worker finishes it publishes an event through Redis, which XAPI pushes to the web app as a server-sent event. The worker analyses one investigation at a time, so with the model on CPU a burst of submissions queues up. A GPU or a smaller model cuts this sharply.
 
 ## Known limits
 
