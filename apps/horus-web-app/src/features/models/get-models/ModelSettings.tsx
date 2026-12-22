@@ -111,6 +111,7 @@ export function ModelSettings({ onDownload, onCancelDownload, onActivate, onRemo
       </div>
     )
 
+  const activeMissing = data.runtimeAvailable && data.models.some((m) => m.active && !m.installed)
   const known = new Set(data.models.map((m) => m.tag))
   // Downloads started from the custom field that the last load did not list yet (or that failed).
   const extra: ModelInfo[] = Object.keys(live)
@@ -142,6 +143,14 @@ export function ModelSettings({ onDownload, onCancelDownload, onActivate, onRemo
           <AlertCircle />
           <AlertTitle>Model runtime unreachable</AlertTitle>
           <AlertDescription>Downloads and removal are unavailable. Analyses run on rules only until it is back.</AlertDescription>
+        </Alert>
+      )}
+
+      {activeMissing && (
+        <Alert variant="destructive">
+          <AlertCircle />
+          <AlertTitle>Model in use is not downloaded</AlertTitle>
+          <AlertDescription>Analyses run on rules only until {data.activeModel} is downloaded or you switch to a downloaded model.</AlertDescription>
         </Alert>
       )}
 
@@ -258,7 +267,7 @@ function ModelRow({ model: m, progress, disabled, busy, confirming, onDownload, 
           </Button>
         )}
 
-        {!downloading && !m.active && (
+        {!downloading && !(m.active && m.installed) && (
           <div className="flex shrink-0 gap-2">
             {m.installed ? (
               confirming ? (

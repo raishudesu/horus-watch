@@ -154,7 +154,7 @@ Use **Model** in the web app's header. The panel shows:
 
 New analyses use the active model; one already running finishes on the old one. Run the [model evaluation](#model-evaluation) with `HORUS_EVAL_MODEL=<tag>` before relying on a new model.
 
-`AI__Model` / `AI__ModelVersion` only set the default: the model pulled when the model store is empty, and the active model until one is chosen. A model removed in the panel is not pulled again on restart.
+`AI__Model` / `AI__ModelVersion` only set the default: the model pulled when the model store is empty, and the active model until one is chosen. A model removed in the panel is not pulled again on restart. After changing them with other models installed, download the new default in the panel: it warns while the model in use is missing, and analyses run on rules only until then.
 
 ## Database migrations
 
