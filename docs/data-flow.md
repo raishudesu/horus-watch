@@ -149,7 +149,7 @@ PAPI's `OllamaInferenceProvider` sends one request to `POST http://horus-ai-api:
 
 | Field | Why |
 |---|---|
-| `model` | `AI__Model:AI__ModelVersion` from configuration |
+| `model` | The model chosen in the web app's model settings, else `AI__Model:AI__ModelVersion` from configuration |
 | `stream: false` | One complete reply instead of tokens as they are generated |
 | `think: false` | Turns off qwen3's hidden reasoning, which is slow on CPU and not needed with the schema |
 | `format` | A JSON Schema. Ollama constrains generation to it, so the reply is always JSON with exactly these fields and only the listed values. `summary` and `tactics` come first so the model writes its reasoning before its verdict |
