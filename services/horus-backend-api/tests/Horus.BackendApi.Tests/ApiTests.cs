@@ -1,6 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using System.Runtime.CompilerServices;
+using Horus.BackendApi.Features.Investigations;
+using Horus.BuildingBlocks.Messaging;
 using Horus.BackendApi.ProcessApi;
 using Horus.BuildingBlocks.Endpoints;
 using Microsoft.AspNetCore.Builder;
@@ -16,6 +19,7 @@ namespace Horus.BackendApi.Tests;
 public class XapiFactory : WebApplicationFactory<Program>
 {
     public FakeProcessApi Papi { get; } = new();
+    public FakeEventStream Events { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -29,7 +33,10 @@ public class XapiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Auth:SigningKey", "test-signing-key-0123456789-0123456789");
         builder.UseSetting("RateLimits:LoginPerMinute", LoginPerMinute.ToString());
         builder.UseSetting("RateLimits:SubmitPerMinute", "1000");
-        builder.ConfigureTestServices(s => s.AddSingleton<IProcessApiClient>(Papi));
+        builder.UseSetting("ConnectionStrings:Redis", "redis.test:6379");
+        builder.ConfigureTestServices(s => s
+            .AddSingleton<IProcessApiClient>(Papi)
+            .AddSingleton<IEventStream>(Events));
     }
 
     public const string Username = "operator";
@@ -45,6 +52,22 @@ public class XapiFactory : WebApplicationFactory<Program>
         var token = JsonNode.Parse(await login.Content.ReadAsStringAsync())!["accessToken"]!.GetValue<string>();
         client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
         return client;
+    }
+}
+
+/// <summary>Yields the subscribed marker, then the event queued for a channel once, then ends the stream (the real one runs until the client disconnects).</summary>
+public sealed class FakeEventStream : IEventStream
+{
+    public Dictionary<string, object> Next { get; } = new();
+
+    /// <summary>The subscription becomes active when this completes.</summary>
+    public Task Subscribed { get; set; } = Task.CompletedTask;
+
+    public async IAsyncEnumerable<T?> SubscribeAsync<T>(string channel, [EnumeratorCancellation] CancellationToken cancellationToken) where T : class
+    {
+        await Subscribed;
+        yield return null;
+        if (Next.TryGetValue(channel, out var next)) yield return (T)next;
     }
 }
 
@@ -126,10 +149,54 @@ public class ApiTests(XapiFactory factory) : IClassFixture<XapiFactory>
     }
 
     [Fact]
+    public async Task Events_stream_settled_investigations_as_sse()
+    {
+        var id = Guid.NewGuid();
+        factory.Events.Next[RedisRegistration.InvestigationSettledChannel] =
+            new Features.Investigations.SubscribeInvestigations.Response(id, InvestigationStatus.Completed);
+        var client = await factory.AuthorizedClientAsync();
+
+        using var response = await client.GetAsync("/api/v1/investigations/events", HttpCompletionOption.ResponseHeadersRead);
+
+        Assert.Equal("text/event-stream", response.Content.Headers.ContentType!.MediaType);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.StartsWith("event: ready", body);
+        Assert.Contains("event: settled", body);
+        Assert.Contains($"\"id\":\"{id}\"", body);
+        Assert.Contains("\"status\":\"Completed\"", body);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync("/api/v1/investigations/events")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Ready_waits_for_the_subscription_and_a_failed_one_is_503()
+    {
+        var client = await factory.AuthorizedClientAsync();
+        var subscribed = new TaskCompletionSource();
+        factory.Events.Subscribed = subscribed.Task;
+        try
+        {
+            var pending = client.GetAsync("/api/v1/investigations/events", HttpCompletionOption.ResponseHeadersRead);
+            await Task.Delay(200);
+            Assert.False(pending.IsCompleted); // a "connected" client would re-read too early
+            subscribed.SetResult();
+            using var response = await pending;
+            Assert.StartsWith("event: ready", await response.Content.ReadAsStringAsync());
+
+            factory.Events.Subscribed = Task.FromException(
+                new StackExchange.Redis.RedisException("down"));
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync("/api/v1/investigations/events")).StatusCode);
+        }
+        finally
+        {
+            factory.Events.Subscribed = Task.CompletedTask;
+        }
+    }
+
+    [Fact]
     public void Discovery_is_deterministic()
     {
         var names = EndpointRegistrationExtensions.DiscoverEndpoints(typeof(Program).Assembly).Select(e => e.GetType().FullName).ToList();
-        Assert.Equal(5, names.Count);
+        Assert.Equal(6, names.Count);
         Assert.Equal(names.Order(StringComparer.Ordinal), names);
     }
 
