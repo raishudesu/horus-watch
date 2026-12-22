@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Horus.BuildingBlocks.Messaging;
 using Horus.ProcessApi.Inference;
 using Horus.ProcessApi.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -10,7 +11,7 @@ namespace Horus.ProcessApi.Features.Investigations.CreateInvestigation;
 /// (FOR UPDATE SKIP LOCKED) for the whole analysis, so several PAPI instances never take the same
 /// row, and a crash rolls the row back to Pending to be retried instead of leaving it stuck.
 /// </summary>
-public sealed class AnalysisWorker(IServiceScopeFactory scopes, TimeProvider clock, ILogger<AnalysisWorker> logger) : BackgroundService
+public sealed class AnalysisWorker(IServiceScopeFactory scopes, IEventPublisher events, TimeProvider clock, ILogger<AnalysisWorker> logger) : BackgroundService
 {
     // shortcut: polls the table; switch to LISTEN/NOTIFY or a queue if idle polling ever shows up in DB load.
     private static readonly TimeSpan IdleDelay = TimeSpan.FromSeconds(1);
@@ -69,7 +70,21 @@ public sealed class AnalysisWorker(IServiceScopeFactory scopes, TimeProvider clo
 
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
+            await PublishSettledAsync(investigation, ct);
             return true;
         }, cancellationToken);
+    }
+
+    // After commit, so a subscriber that re-reads the investigation sees the result. A lost event only delays the UI.
+    private async Task PublishSettledAsync(Investigation investigation, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await events.PublishAsync(RedisRegistration.InvestigationSettledChannel, new { investigation.Id, investigation.Status });
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Could not publish settled event for investigation {InvestigationId}", investigation.Id);
+        }
     }
 }

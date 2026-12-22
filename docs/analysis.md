@@ -58,7 +58,7 @@ Rules are suspicious **indicators**, not proof. A real bank SMS can mention an O
 
 PAPI then sends the content to the configured model through `IInferenceProvider`. The only implementation today is `OllamaInferenceProvider`, which calls Ollama's `/api/chat` with:
 
-- `model`: `AI__Model:AI__ModelVersion` (default `qwen3:4b`)
+- `model`: the model chosen in the web app's model settings, else `AI__Model:AI__ModelVersion` (default `qwen3:4b`)
 - the **current date** (Philippine time) in the user message. Without it, the model judged dates against its training cutoff and once flagged a genuine bank receipt as a scam because its date "is in the future"
 - `temperature: 0` for repeatable answers
 - `think: false`, so the reasoning trace is skipped for speed
@@ -159,7 +159,7 @@ XAPI does not pass this object to the browser as-is. It flattens it into `indica
 
 ## Performance
 
-On CPU, `qwen3:4b` takes about **10–30 seconds** per analysis. Extraction and rules take milliseconds. Analysis runs in PAPI's background `AnalysisWorker`, not in the request: the submit call returns `Pending` at once and the web app polls until the investigation is `Completed`. The worker analyses one investigation at a time, so with the model on CPU a burst of submissions queues up. A GPU or a smaller model cuts this sharply.
+On CPU, `qwen3:4b` takes about **10–30 seconds** per analysis. Extraction and rules take milliseconds. Analysis runs in PAPI's background `AnalysisWorker`, not in the request: the submit call returns `Pending` at once and when the worker finishes it publishes an event through Redis, which XAPI pushes to the web app as a server-sent event. The worker analyses one investigation at a time, so with the model on CPU a burst of submissions queues up. A GPU or a smaller model cuts this sharply.
 
 ## Known limits
 
@@ -179,5 +179,5 @@ On CPU, `qwen3:4b` takes about **10–30 seconds** per analysis. Extraction and 
 | Record a false positive or missed scam | Add it to `Evals/cases.json` in `Horus.ProcessApi.Tests` with `maxRisk` (legitimate) or `minRisk` (scam) |
 | Recognise a new indicator type | `IndicatorExtractor.cs` and the `IndicatorType` enum in `Analysis.cs` |
 | Change the prompt, categories or tactics | `Inference/AssessmentPrompt.cs`. Keep `summary` and `tactics` before the verdict fields. Then run the [model evaluation](setup.md#model-evaluation) |
-| Use another model | Set `AI__Model` and `AI__ModelVersion`; no code change needed (see [setup](setup.md#changing-the-model)) |
+| Use another model | Choose it in the web app's model settings; no code change needed (see [setup](setup.md#changing-the-model)) |
 | Use another runtime (llama.cpp, a hosted API) | Implement `IInferenceProvider`, register it in `InferenceRegistration.cs`, and add its name to `AiOptionsValidator.SupportedProviders` |

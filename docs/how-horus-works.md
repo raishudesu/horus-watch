@@ -60,7 +60,7 @@ Here is what happens when someone clicks **Investigate**:
    - The row stays locked (`FOR UPDATE SKIP LOCKED`) during the analysis, so two PAPI instances never analyse the same row.
    - If PAPI crashes mid-analysis, the lock is released and the row is still `Pending`, so it is picked up again after restart.
    - Investigations are analysed one at a time, oldest first. With the model on CPU, a burst of submissions forms a queue.
-7. **The browser polls for details.** It calls `GET /api/v1/investigations/{id}` every 2 seconds while the status is `Pending`, showing "Analysing". XAPI fetches PAPI's record and **reshapes** it:
+7. **The browser is told when it is done.** While the status is `Pending` it shows "Analysing". The worker publishes a "settled" event to Redis; XAPI pushes it over a server-sent event stream (`GET /api/v1/investigations/events`), and the browser then calls `GET /api/v1/investigations/{id}`. On every reconnect it re-reads anyway, so an event lost during an outage only delays the update. XAPI fetches PAPI's record and **reshapes** it:
    - PAPI's nested `analysis` object is flattened into `indicators`, `ruleFindings` and `aiAssessment`.
    - Model codes become display text: `investment_fraud` becomes "Investment fraud" and `too_good_to_be_true` becomes "too good to be true".
    - The model name is combined into one label, such as "ollama · qwen3:4b".
@@ -74,6 +74,7 @@ Searching history (`GET /api/v1/investigations?term=&channel=&limit=`) follows t
 - **Indicators**: each phone number, email, domain and link found, with its normalised form (for example, `0917 123 4567` becomes `+639171234567`).
 - **Rule findings**: what matched, how severe it is, and a quote of the exact text that triggered it.
 - **AI assessment**: category, tactics and a two-sentence summary, labelled as an unverified hypothesis. If the model was unavailable, the screen says so, and the rule findings stand on their own.
+- **Model settings** (header → Model): which model analyses run on, a suggestion based on the model host's memory and cores, live download progress, and removal of models no longer used. See [Changing the model](setup.md#changing-the-model).
 
 ## When things fail
 

@@ -20,7 +20,7 @@ public sealed class GlobalExceptionHandler(IProblemDetailsService problemDetails
             },
             BadHttpRequestException bad => new ProblemDetails { Status = bad.StatusCode, Title = "Invalid request." },
             // A downstream service is unreachable, timed out, or its circuit is open.
-            HttpRequestException or Polly.ExecutionRejectedException => new ProblemDetails
+            HttpRequestException or Polly.ExecutionRejectedException or StackExchange.Redis.RedisException => new ProblemDetails
             {
                 Status = StatusCodes.Status503ServiceUnavailable,
                 Title = "A dependent service is unavailable. Try again shortly.",

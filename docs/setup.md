@@ -120,12 +120,13 @@ Configuration comes from environment variables (via `.env` under Docker). A doub
 |---|---|---|
 | `AI__Provider` | `ollama` | Only `ollama` is supported today |
 | `AI__BaseUrl` | — (required) | For example `http://horus-ai-api:11434` |
-| `AI__Model` / `AI__ModelVersion` | `qwen3` / `4b` | Combined into the Ollama tag `qwen3:4b` |
+| `AI__Model` / `AI__ModelVersion` | `qwen3` / `4b` | Default model, the Ollama tag `qwen3:4b`. Pulled on first start; used until another model is chosen in the web app |
 | `AI__TimeoutSeconds` | `120` | Per-attempt inference timeout |
 | `AI__MaxRetries` | `1` | Inference has no side effects, so retrying is safe |
 | `AI__ApiKey` | empty | Bearer token, sent when the model host sits behind an authenticating proxy |
 | `OLLAMA_VERSION` | `latest` | Ollama image tag. Pin it for reproducible production builds |
-| `AI_MEMORY_LIMIT` | `8g` | Memory limit for the model container |
+| `AI_MEMORY_LIMIT` | `8g` | Memory limit for the model container. Passed to PAPI as `AI__MemoryLimit`, where it caps the suggested model |
+| `ConnectionStrings__Redis` | — (required) | `horus-redis:6379`. Pub/sub for live investigation and download updates (PAPI and XAPI) |
 
 ### Web app
 
@@ -144,14 +145,16 @@ Configuration comes from environment variables (via `.env` under Docker). A doub
 
 ## Changing the model
 
-1. Set `AI__Model` and `AI__ModelVersion` in `.env` (for example `qwen3` and `1.7b` for a faster, smaller model).
-2. Recreate the two services that use them:
-   ```bash
-   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d horus-ai-api horus-process-api
-   ```
-3. Wait for the new model to download. PAPI readiness returns to `Healthy` when the configured model is present.
+Use **Model** in the web app's header. The panel shows:
 
-Old models stay in the volume. Remove one with `docker compose exec horus-ai-api ollama rm <tag>`.
+- **The model host**: memory and CPU cores PAPI sees (the Docker host, or Docker Desktop's VM), capped by `AI_MEMORY_LIMIT`. GPUs are not detected, so the suggestion assumes CPU.
+- **A suggestion**: the first model in the built-in list (`Features/Models/ModelCatalog.cs`, ordered by preference) whose memory and core needs fit.
+- **Every model**: the built-in list plus anything else installed, with download size, memory needed and whether it fits. Download shows live progress and can be cancelled (downloading again resumes from the layers already fetched, until Ollama prunes them on restart); **Use** makes an installed model the active one (stored in the `app_settings` table, so it survives restarts); **Remove** deletes an installed model's files after a confirmation. The active model and running downloads cannot be removed.
+- **Other model**: download any Ollama tag. Models outside the list are untested with HORUS and may not follow its answer format.
+
+New analyses use the active model; one already running finishes on the old one. Run the [model evaluation](#model-evaluation) with `HORUS_EVAL_MODEL=<tag>` before relying on a new model.
+
+`AI__Model` / `AI__ModelVersion` only set the default: the model pulled when the model store is empty, and the active model until one is chosen. A model removed in the panel is not pulled again on restart. After changing them with other models installed, download the new default in the panel: it warns while the model in use is missing, and analyses run on rules only until then.
 
 ## Database migrations
 

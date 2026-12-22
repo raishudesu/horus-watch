@@ -149,7 +149,7 @@ PAPI's `OllamaInferenceProvider` sends one request to `POST http://horus-ai-api:
 
 | Field | Why |
 |---|---|
-| `model` | `AI__Model:AI__ModelVersion` from configuration |
+| `model` | The model chosen in the web app's model settings, else `AI__Model:AI__ModelVersion` from configuration |
 | `stream: false` | One complete reply instead of tokens as they are generated |
 | `think: false` | Turns off qwen3's hidden reasoning, which is slow on CPU and not needed with the schema |
 | `format` | A JSON Schema. Ollama constrains generation to it, so the reply is always JSON with exactly these fields and only the listed values. `summary` and `tactics` come first so the model writes its reasoning before its verdict |
@@ -296,7 +296,7 @@ If something unexpected breaks (not a model failure, which is handled above), th
 
 ## 12. PAPI reads it back
 
-While the browser waits, it calls `GET /api/v1/investigations/{id}` every 2 seconds. XAPI forwards each call to PAPI, which reads the row with Dapper and returns it close to its stored shape: the columns plus the parsed `analysis` object from step 11.
+When the worker commits the result, it publishes `{"id":…,"status":"Completed"}` on the Redis channel `horus:investigations:settled`. XAPI relays it to the browser as a `settled` server-sent event on `GET /api/v1/investigations/events`, and the browser then calls `GET /api/v1/investigations/{id}`. XAPI forwards that call to PAPI, which reads the row with Dapper and returns it close to its stored shape: the columns plus the parsed `analysis` object from step 11.
 
 ```json
 {

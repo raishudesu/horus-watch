@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Horus.BuildingBlocks.Endpoints;
+using Horus.BuildingBlocks.Messaging;
+using Horus.ProcessApi.Features.Models;
 using Horus.ProcessApi.Inference;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -20,6 +22,8 @@ public sealed class PapiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     private readonly PostgreSqlContainer _db = new PostgreSqlBuilder("postgres:17-alpine").Build();
 
     public FakeInferenceProvider Inference { get; } = new();
+    public FakeEventPublisher Events { get; } = new();
+    public FakeModelRuntime Models { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -30,7 +34,11 @@ public sealed class PapiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("AI:Model", "qwen3");
         builder.UseSetting("AI:ModelVersion", "4b");
         builder.UseSetting("ApiDocs:Enabled", "true");
-        builder.ConfigureTestServices(s => s.AddSingleton<IInferenceProvider>(Inference));
+        builder.UseSetting("ConnectionStrings:Redis", "redis.test:6379");
+        builder.ConfigureTestServices(s => s
+            .AddSingleton<IInferenceProvider>(Inference)
+            .AddSingleton<IEventPublisher>(Events)
+            .AddSingleton<IModelRuntime>(Models));
     }
 
     public Task InitializeAsync() => _db.StartAsync();
@@ -63,6 +71,8 @@ public class ApiTests(PapiFactory factory) : IClassFixture<PapiFactory>
         Assert.Equal("1.0", json["analysis"]!["contractVersion"]!.GetValue<string>());
         Assert.Equal("fake", json["analysis"]!["model"]!["provider"]!.GetValue<string>());
         Assert.NotEmpty(json["analysis"]!["findings"]!.AsArray());
+        Assert.Contains(factory.Events.On(RedisRegistration.InvestigationSettledChannel),
+            e => e["id"]!.GetValue<Guid>() == body["id"]!.GetValue<Guid>() && e["status"]!.GetValue<string>() == "Completed");
     }
 
     private static async Task<JsonNode> PollUntilSettled(HttpClient client, Guid id)
@@ -127,7 +137,7 @@ public class ApiTests(PapiFactory factory) : IClassFixture<PapiFactory>
     public void Endpoint_discovery_is_deterministic()
     {
         var names = EndpointRegistrationExtensions.DiscoverEndpoints(typeof(Program).Assembly).Select(e => e.GetType().FullName).ToList();
-        Assert.Equal(3, names.Count);
+        Assert.Equal(8, names.Count);
         Assert.Equal(names.Order(StringComparer.Ordinal), names);
     }
 }

@@ -30,6 +30,18 @@ services:
       timeout: 5s
       retries: 10
 
+  # Pub/sub only (PAPI -> XAPI "investigation settled" events); nothing is persisted.
+  horus-redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    networks: [horus]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   horus-ai-api:
     build:
       context: services/horus-ai-api
@@ -66,13 +78,18 @@ services:
       AI__TimeoutSeconds: ${AI__TimeoutSeconds:?}
       AI__MaxRetries: ${AI__MaxRetries:?}
       AI__ApiKey: ${AI__ApiKey:-}
+      # Caps the model suggestion at the memory the AI container may use.
+      AI__MemoryLimit: ${AI_MEMORY_LIMIT:-8g}
       ConnectionStrings__PostgreSQL: Host=horus-postgresql;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      ConnectionStrings__Redis: ${ConnectionStrings__Redis:?}
       Database__MigrateOnStartup: ${Database__MigrateOnStartup:-false}
       ApiDocs__Enabled: ${ApiDocs__Enabled:-false}
       Serilog__MinimumLevel__Default: ${Serilog__MinimumLevel__Default:-Information}
     # PAPI degrades to rule-only analysis while the model is unavailable, so it only needs AI started.
     depends_on:
       horus-postgresql:
+        condition: service_healthy
+      horus-redis:
         condition: service_healthy
       horus-ai-api:
         condition: service_started
@@ -87,6 +104,7 @@ services:
       PAPI__BaseUrl: ${PAPI__BaseUrl:?}
       PAPI__TimeoutSeconds: ${PAPI__TimeoutSeconds:?}
       PAPI__MaxRetries: ${PAPI__MaxRetries:?}
+      ConnectionStrings__Redis: ${ConnectionStrings__Redis:?}
       Cors__AllowedOrigins__0: ${Cors__AllowedOrigins__0:?}
       ApiDocs__Enabled: ${ApiDocs__Enabled:-false}
       # Credentials are required (validated at startup) only while Auth__Enabled is true.
@@ -103,6 +121,8 @@ services:
       - "${XAPI_PORT:-5080}:8080"
     depends_on:
       horus-process-api:
+        condition: service_healthy
+      horus-redis:
         condition: service_healthy
 
   horus-web-app:
