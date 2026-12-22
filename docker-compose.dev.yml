@@ -3,6 +3,9 @@ services:
   horus-postgresql:
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
+  horus-redis:
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
   horus-ai-api:
     ports:
       - "11434:11434"
