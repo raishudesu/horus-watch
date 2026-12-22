@@ -1,13 +1,19 @@
-import { LogOut } from 'lucide-react'
+import { Cpu, LogOut } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer'
+import { Drawer, DrawerContent, DrawerTitle, DrawerTrigger } from '@/components/ui/drawer'
 import { getAuthStatus } from '@/features/auth/get-auth-status/api'
 import { LoginForm } from '@/features/auth/login/LoginForm'
 import { CreateInvestigationForm } from '@/features/investigations/create-investigation/CreateInvestigationForm'
 import { InvestigationDetail } from '@/features/investigations/get-investigation/InvestigationDetail'
 import { InvestigationHistory } from '@/features/investigations/search-investigations/InvestigationHistory'
 import { subscribeInvestigations } from '@/features/investigations/subscribe-investigations/api'
+import { cancelDownload } from '@/features/models/cancel-download/api'
+import { deleteModel } from '@/features/models/delete-model/api'
+import { downloadModel } from '@/features/models/download-model/api'
+import { ModelSettings } from '@/features/models/get-models/ModelSettings'
+import { setActiveModel } from '@/features/models/set-active-model/api'
+import { subscribeModelDownloads } from '@/features/models/subscribe-model-downloads/api'
 import { setToken, useAuthToken } from '@/shared/api/auth'
 import { HorusEye } from '@/shared/components/HorusEye'
 import { ThemeToggle } from '@/shared/components/ThemeToggle'
@@ -33,6 +39,7 @@ export default function App() {
           <h1 className="font-pixel text-2xl leading-none">horus</h1>
           <p className="micro-label hidden sm:block">See through deception. Protect what matters.</p>
         </div>
+        {signedIn && <ModelDrawer />}
         <ThemeToggle />
         {authEnabled && token && (
           <Button variant="ghost" size="sm" onClick={() => setToken(null)}>
@@ -50,6 +57,31 @@ export default function App() {
         </main>
       )}
     </div>
+  )
+}
+
+/** Header button opening the model settings in a side drawer. The settings mount only while it is open. */
+function ModelDrawer() {
+  return (
+    <Drawer swipeDirection="right">
+      <DrawerTrigger render={<Button variant="ghost" size="sm" />}>
+        <Cpu aria-hidden="true" />
+        <span className="hidden sm:inline">Model</span>
+        <span className="sr-only sm:hidden">AI model settings</span>
+      </DrawerTrigger>
+      <DrawerContent className="inset-y-0 h-dvh w-full max-w-md">
+        <DrawerTitle className="sr-only">AI model settings</DrawerTitle>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+          <ModelSettings
+            onDownload={downloadModel}
+            onCancelDownload={cancelDownload}
+            onActivate={setActiveModel}
+            onRemove={deleteModel}
+            subscribeDownloads={subscribeModelDownloads}
+          />
+        </div>
+      </DrawerContent>
+    </Drawer>
   )
 }
 
