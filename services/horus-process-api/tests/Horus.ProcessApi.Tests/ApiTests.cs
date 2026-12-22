@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Horus.BuildingBlocks.Endpoints;
 using Horus.BuildingBlocks.Messaging;
+using Horus.ProcessApi.Features.Models;
 using Horus.ProcessApi.Inference;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -22,6 +23,7 @@ public sealed class PapiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public FakeInferenceProvider Inference { get; } = new();
     public FakeEventPublisher Events { get; } = new();
+    public FakeModelRuntime Models { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -35,7 +37,8 @@ public sealed class PapiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:Redis", "redis.test:6379");
         builder.ConfigureTestServices(s => s
             .AddSingleton<IInferenceProvider>(Inference)
-            .AddSingleton<IEventPublisher>(Events));
+            .AddSingleton<IEventPublisher>(Events)
+            .AddSingleton<IModelRuntime>(Models));
     }
 
     public Task InitializeAsync() => _db.StartAsync();
@@ -134,7 +137,7 @@ public class ApiTests(PapiFactory factory) : IClassFixture<PapiFactory>
     public void Endpoint_discovery_is_deterministic()
     {
         var names = EndpointRegistrationExtensions.DiscoverEndpoints(typeof(Program).Assembly).Select(e => e.GetType().FullName).ToList();
-        Assert.Equal(3, names.Count);
+        Assert.Equal(8, names.Count);
         Assert.Equal(names.Order(StringComparer.Ordinal), names);
     }
 }

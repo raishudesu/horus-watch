@@ -28,6 +28,9 @@ public static class RedisRegistration
     /// <summary>PAPI publishes <c>{"id":…,"status":…}</c> here when an investigation leaves Pending.</summary>
     public const string InvestigationSettledChannel = "horus:investigations:settled";
 
+    /// <summary>PAPI publishes model download progress here while it pulls a model.</summary>
+    public const string ModelDownloadChannel = "horus:models:download";
+
     public static WebApplicationBuilder AddRedis(this WebApplicationBuilder builder)
     {
         builder.Services.AddValidatedOptions<RedisOptions, RedisOptionsValidator>(RedisOptions.Section)

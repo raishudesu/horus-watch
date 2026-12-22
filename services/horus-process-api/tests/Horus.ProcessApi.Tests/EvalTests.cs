@@ -42,9 +42,8 @@ public class EvalTests(ITestOutputHelper output)
     public async Task Model_meets_expected_risk_bounds()
     {
         var model = Environment.GetEnvironmentVariable("HORUS_EVAL_MODEL") is { Length: > 0 } m ? m : "qwen3:4b";
-        var options = new AiOptions { Model = model.Split(':')[0], ModelVersion = model.Split(':').ElementAtOrDefault(1) ?? "latest" };
         using var http = new HttpClient { BaseAddress = new Uri(Environment.GetEnvironmentVariable("HORUS_EVAL_AI_URL")!), Timeout = TimeSpan.FromMinutes(3) };
-        var provider = new OllamaInferenceProvider(http, Options.Create(options), TimeProvider.System);
+        var provider = new OllamaInferenceProvider(http, new FixedModel(model), TimeProvider.System);
 
         var failures = new List<string>();
         output.WriteLine($"Model {model}");

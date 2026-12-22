@@ -3,7 +3,6 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Horus.ProcessApi;
 using Horus.ProcessApi.Inference;
-using Microsoft.Extensions.Options;
 
 namespace Horus.ProcessApi.Tests;
 
@@ -44,7 +43,7 @@ public class OllamaInferenceProviderTests
         var handler = new StubHandler("""{"message":{"role":"assistant","content":"{\"category\":\"phishing\",\"riskLevel\":\"medium\",\"tactics\":[\"suspicious_link\"],\"summary\":\"Link.\"}"}}""");
         var provider = new OllamaInferenceProvider(
             new HttpClient(handler) { BaseAddress = new Uri("http://ollama.test/") },
-            Options.Create(new AiOptions { Model = "qwen3", ModelVersion = "4b" }),
+            new FixedModel("qwen3:4b"),
             new FixedClock(new DateTimeOffset(2026, 12, 20, 17, 0, 0, TimeSpan.Zero)));
 
         var result = await provider.AssessAsync(new InferenceRequest(Channel.Sms, "click bit.ly/x"), CancellationToken.None);

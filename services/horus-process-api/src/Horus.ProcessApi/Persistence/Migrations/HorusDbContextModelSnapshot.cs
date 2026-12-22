@@ -77,6 +77,25 @@ namespace Horus.ProcessApi.Persistence.Migrations
 
                     b.ToTable("investigations", (string)null);
                 });
+
+            modelBuilder.Entity("Horus.ProcessApi.Persistence.AppSetting", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("key");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("value");
+
+                    b.HasKey("Key")
+                        .HasName("pk_app_settings");
+
+                    b.ToTable("app_settings", (string)null);
+                });
 #pragma warning restore 612, 618
         }
     }

@@ -12,15 +12,10 @@ public static class InferenceRegistration
     public static WebApplicationBuilder AddInference(this WebApplicationBuilder builder)
     {
         builder.Services.AddValidatedOptions<AiOptions, AiOptionsValidator>(AiOptions.Section);
+        builder.Services.AddSingleton<IActiveModel, StoredActiveModel>();
 
         // Inference is a pure function of its input, so retrying it is safe.
-        builder.Services.AddHttpClient<IInferenceProvider, OllamaInferenceProvider>((sp, http) =>
-            {
-                var ai = sp.GetRequiredService<IOptions<AiOptions>>().Value;
-                http.BaseAddress = new Uri(ai.BaseUrl.TrimEnd('/') + "/");
-                if (!string.IsNullOrEmpty(ai.ApiKey))
-                    http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ai.ApiKey);
-            })
+        builder.Services.AddHttpClient<IInferenceProvider, OllamaInferenceProvider>(ConfigureOllama)
             .AddConfiguredResilience(sp =>
             {
                 var ai = sp.GetRequiredService<IOptions<AiOptions>>().Value;
@@ -30,6 +25,15 @@ public static class InferenceRegistration
         builder.Services.AddHealthChecks().AddCheck<InferenceHealthCheck>(
             "ai", failureStatus: HealthStatus.Degraded, tags: [HorusHostingExtensions.ReadyTag], timeout: TimeSpan.FromSeconds(5));
         return builder;
+    }
+
+    /// <summary>Base address and optional bearer token of the model host, shared by every Ollama client.</summary>
+    public static void ConfigureOllama(IServiceProvider sp, HttpClient http)
+    {
+        var ai = sp.GetRequiredService<IOptions<AiOptions>>().Value;
+        http.BaseAddress = new Uri(ai.BaseUrl.TrimEnd('/') + "/");
+        if (!string.IsNullOrEmpty(ai.ApiKey))
+            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ai.ApiKey);
     }
 }
 
@@ -42,5 +46,5 @@ public sealed class InferenceHealthCheck(IInferenceProvider inference) : IHealth
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default) =>
         await inference.IsReadyAsync(cancellationToken)
             ? HealthCheckResult.Healthy()
-            : HealthCheckResult.Degraded("Model runtime reachable but configured model is not pulled.");
+            : HealthCheckResult.Degraded("Model runtime reachable but the active model is not downloaded.");
 }

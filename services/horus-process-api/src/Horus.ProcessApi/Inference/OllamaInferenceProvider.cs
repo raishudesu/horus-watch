@@ -1,18 +1,17 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Microsoft.Extensions.Options;
 
 namespace Horus.ProcessApi.Inference;
 
 /// <summary>Ollama /api/chat implementation. The only place that knows Ollama's wire format.</summary>
-public sealed class OllamaInferenceProvider(HttpClient http, IOptions<AiOptions> options, TimeProvider clock) : IInferenceProvider
+public sealed class OllamaInferenceProvider(HttpClient http, IActiveModel activeModel, TimeProvider clock) : IInferenceProvider
 {
     public const string ProviderName = "ollama";
 
     public async Task<ModelAssessment> AssessAsync(InferenceRequest request, CancellationToken cancellationToken)
     {
-        var model = options.Value.ModelTag;
+        var model = await activeModel.GetAsync(cancellationToken);
         var body = new JsonObject
         {
             ["model"] = model,
@@ -34,8 +33,9 @@ public sealed class OllamaInferenceProvider(HttpClient http, IOptions<AiOptions>
 
     public async Task<bool> IsReadyAsync(CancellationToken cancellationToken)
     {
+        var model = await activeModel.GetAsync(cancellationToken);
         var tags = await http.GetFromJsonAsync<TagsResponse>("api/tags", cancellationToken);
-        return tags?.Models?.Any(m => m.Name == options.Value.ModelTag) == true;
+        return tags?.Models?.Any(m => m.Name == model) == true;
     }
 
     // Philippine time (UTC+8, no DST): the date a local recipient sees on the message.

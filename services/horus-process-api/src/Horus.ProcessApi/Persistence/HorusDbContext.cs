@@ -7,6 +7,7 @@ namespace Horus.ProcessApi.Persistence;
 public sealed class HorusDbContext(DbContextOptions<HorusDbContext> options) : DbContext(options)
 {
     public DbSet<Investigation> Investigations => Set<Investigation>();
+    public DbSet<AppSetting> AppSettings => Set<AppSetting>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -21,6 +22,14 @@ public sealed class HorusDbContext(DbContextOptions<HorusDbContext> options) : D
             e.Property(i => i.Analysis).HasColumnType("jsonb");
             e.Property(i => i.FailureReason).HasMaxLength(500);
             e.HasIndex(i => i.CreatedAt);
+        });
+
+        modelBuilder.Entity<AppSetting>(e =>
+        {
+            e.ToTable("app_settings");
+            e.HasKey(s => s.Key);
+            e.Property(s => s.Key).HasMaxLength(100);
+            e.Property(s => s.Value).HasMaxLength(500);
         });
     }
 }

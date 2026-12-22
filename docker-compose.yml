@@ -78,6 +78,8 @@ services:
       AI__TimeoutSeconds: ${AI__TimeoutSeconds:?}
       AI__MaxRetries: ${AI__MaxRetries:?}
       AI__ApiKey: ${AI__ApiKey:-}
+      # Caps the model suggestion at the memory the AI container may use.
+      AI__MemoryLimit: ${AI_MEMORY_LIMIT:-8g}
       ConnectionStrings__PostgreSQL: Host=horus-postgresql;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       ConnectionStrings__Redis: ${ConnectionStrings__Redis:?}
       Database__MigrateOnStartup: ${Database__MigrateOnStartup:-false}
