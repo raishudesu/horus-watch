@@ -32,7 +32,8 @@ export function InvestigationDetail({ id, reloadKey }: { id: string; reloadKey: 
     }
   }, [id, reloadKey])
 
-  if (error)
+  // A failed re-read keeps the case already on screen.
+  if (error && !data)
     return (
       <div className="p-6">
         <Alert variant="destructive">
