@@ -10,37 +10,27 @@ import { formatTime } from '@/shared/lib/format'
 import { RiskBadge } from '../RiskBadge'
 import { getInvestigation, type Investigation } from './api'
 
-const pollMs = 2000
-
 /**
  * Remount per id (key={id}) so state starts empty for each investigation.
- * Polls while the background analysis is Pending; onSettled fires once it finishes so the history can refresh.
+ * Bump reloadKey to re-read it, e.g. when its background analysis settles.
  */
-export function InvestigationDetail({ id, onSettled }: { id: string; onSettled?: () => void }) {
+export function InvestigationDetail({ id, reloadKey }: { id: string; reloadKey: number }) {
   const [data, setData] = useState<Investigation | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
-    let timer: ReturnType<typeof setTimeout> | undefined
-    let sawPending = false
-    const load = () =>
-      getInvestigation(id)
-        .then((d) => {
-          if (cancelled) return
-          setData(d)
-          if (d.status === 'Pending') {
-            sawPending = true
-            timer = setTimeout(load, pollMs)
-          } else if (sawPending) onSettled?.()
-        })
-        .catch((e) => !cancelled && setError(errorMessage(e, 'Could not load investigation.')))
-    load()
+    getInvestigation(id)
+      .then((d) => {
+        if (cancelled) return
+        setData(d)
+        setError(null)
+      })
+      .catch((e) => !cancelled && setError(errorMessage(e, 'Could not load investigation.')))
     return () => {
       cancelled = true
-      clearTimeout(timer)
     }
-  }, [id, onSettled])
+  }, [id, reloadKey])
 
   if (error)
     return (

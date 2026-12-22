@@ -7,6 +7,7 @@ import { LoginForm } from '@/features/auth/login/LoginForm'
 import { CreateInvestigationForm } from '@/features/investigations/create-investigation/CreateInvestigationForm'
 import { InvestigationDetail } from '@/features/investigations/get-investigation/InvestigationDetail'
 import { InvestigationHistory } from '@/features/investigations/search-investigations/InvestigationHistory'
+import { subscribeInvestigations } from '@/features/investigations/subscribe-investigations/api'
 import { setToken, useAuthToken } from '@/shared/api/auth'
 import { HorusEye } from '@/shared/components/HorusEye'
 import { ThemeToggle } from '@/shared/components/ThemeToggle'
@@ -69,7 +70,10 @@ function Workspace() {
     [openDrawer],
   )
   const [refreshKey, setRefreshKey] = useState(0)
-  const refreshHistory = useCallback(() => setRefreshKey((n) => n + 1), [])
+  const refresh = useCallback(() => setRefreshKey((n) => n + 1), [])
+  // Live updates instead of polling: re-read history and the open detail whenever an analysis settles,
+  // and on every (re)connect, since events sent while disconnected are lost.
+  useEffect(() => subscribeInvestigations(refresh, refresh), [refresh])
   // Matches Tailwind's lg breakpoint, where the detail pane sits beside the sidebar.
   const wide = useMediaQuery('(min-width: 1024px)')
 
@@ -81,7 +85,7 @@ function Workspace() {
           <CreateInvestigationForm
             onCreated={(id) => {
               select(id)
-              refreshHistory()
+              refresh()
             }}
           />
         </section>
@@ -91,7 +95,7 @@ function Workspace() {
       {wide ? (
         <main className="min-h-0 flex-1 overflow-y-auto">
           {selectedId ? (
-            <InvestigationDetail key={selectedId} id={selectedId} onSettled={refreshHistory} />
+            <InvestigationDetail key={selectedId} id={selectedId} reloadKey={refreshKey} />
           ) : (
             <div className="relative flex h-full flex-col items-center justify-center gap-4 p-8 text-center">
               <div aria-hidden="true" className="halftone absolute inset-x-0 top-1/2 mx-auto h-72 max-w-xl -translate-y-1/2 opacity-40" />
@@ -114,7 +118,7 @@ function Workspace() {
           <DrawerContent>
             <DrawerTitle className="sr-only">Investigation</DrawerTitle>
             <div className="min-h-0 flex-1 overflow-y-auto">
-              {selectedId && <InvestigationDetail key={selectedId} id={selectedId} onSettled={refreshHistory} />}
+              {selectedId && <InvestigationDetail key={selectedId} id={selectedId} reloadKey={refreshKey} />}
             </div>
           </DrawerContent>
         </Drawer>
