@@ -21,6 +21,16 @@ public interface IProcessApiClient
     Task<PapiInvestigation?> GetInvestigationAsync(Guid id, CancellationToken cancellationToken);
 
     Task<PapiSearchResult> SearchInvestigationsAsync(string? term, InvestigationChannel? channel, int limit, CancellationToken cancellationToken);
+
+    Task<PapiModels> GetModelsAsync(CancellationToken cancellationToken);
+
+    Task<PapiOutcome> DownloadModelAsync(string tag, CancellationToken cancellationToken);
+
+    Task<PapiOutcome> CancelModelDownloadAsync(string tag, CancellationToken cancellationToken);
+
+    Task<PapiOutcome> SetActiveModelAsync(string tag, CancellationToken cancellationToken);
+
+    Task<PapiOutcome> DeleteModelAsync(string tag, CancellationToken cancellationToken);
 }
 
 public sealed class ProcessApiClient(HttpClient http) : IProcessApiClient
@@ -53,6 +63,51 @@ public sealed class ProcessApiClient(HttpClient http) : IProcessApiClient
         response.EnsureSuccessStatusCode();
         return await Read<PapiSearchResult>(response, cancellationToken);
     }
+
+    public async Task<PapiModels> GetModelsAsync(CancellationToken cancellationToken)
+    {
+        using var response = await http.GetAsync("api/v1/models", cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await Read<PapiModels>(response, cancellationToken);
+    }
+
+    public async Task<PapiOutcome> DownloadModelAsync(string tag, CancellationToken cancellationToken)
+    {
+        using var response = await http.PostAsJsonAsync("api/v1/models/downloads", new { tag }, Json, cancellationToken);
+        return await Outcome(response, cancellationToken);
+    }
+
+    public async Task<PapiOutcome> CancelModelDownloadAsync(string tag, CancellationToken cancellationToken)
+    {
+        using var response = await http.DeleteAsync($"api/v1/models/downloads?tag={Uri.EscapeDataString(tag)}", cancellationToken);
+        return await Outcome(response, cancellationToken);
+    }
+
+    public async Task<PapiOutcome> SetActiveModelAsync(string tag, CancellationToken cancellationToken)
+    {
+        using var response = await http.PutAsJsonAsync("api/v1/models/active", new { tag }, Json, cancellationToken);
+        return await Outcome(response, cancellationToken);
+    }
+
+    public async Task<PapiOutcome> DeleteModelAsync(string tag, CancellationToken cancellationToken)
+    {
+        using var response = await http.DeleteAsync($"api/v1/models?tag={Uri.EscapeDataString(tag)}", cancellationToken);
+        return await Outcome(response, cancellationToken);
+    }
+
+    // 404/409 carry a message for the operator; anything else unexpected is a PAPI fault (503 via the exception handler).
+    private static async Task<PapiOutcome> Outcome(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Conflict)
+        {
+            var problem = await response.Content.ReadFromJsonAsync<Problem>(Json, cancellationToken);
+            return new PapiOutcome((int)response.StatusCode, problem?.Title);
+        }
+        response.EnsureSuccessStatusCode();
+        return new PapiOutcome((int)response.StatusCode, null);
+    }
+
+    private sealed record Problem(string? Title);
 
     private static async Task<T> Read<T>(HttpResponseMessage response, CancellationToken cancellationToken) =>
         await response.Content.ReadFromJsonAsync<T>(Json, cancellationToken) ?? throw new JsonException("Empty response from PAPI.");
@@ -93,7 +148,7 @@ public static class ProcessApiRegistration
     {
         builder.Services.AddValidatedOptions<ProcessApiOptions, ProcessApiOptionsValidator>(ProcessApiOptions.Section);
 
-        // POST /investigations persists data on PAPI, so only safe methods (GET) are retried.
+        // POST /investigations persists data on PAPI and model commands change state, so only safe methods (GET) are retried.
         builder.Services.AddHttpClient<IProcessApiClient, ProcessApiClient>((sp, http) =>
                 http.BaseAddress = new Uri(sp.GetRequiredService<IOptions<ProcessApiOptions>>().Value.BaseUrl.TrimEnd('/') + "/"))
             .AddConfiguredResilience(sp =>

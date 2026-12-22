@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using System.Runtime.CompilerServices;
 using Horus.BackendApi.Features.Investigations;
+using Horus.BackendApi.Features.Models;
 using Horus.BuildingBlocks.Messaging;
 using Horus.BackendApi.ProcessApi;
 using Horus.BuildingBlocks.Endpoints;
@@ -193,10 +194,40 @@ public class ApiTests(XapiFactory factory) : IClassFixture<XapiFactory>
     }
 
     [Fact]
+    public async Task Model_download_progress_streams_as_sse()
+    {
+        factory.Events.Next[RedisRegistration.ModelDownloadChannel] = new Features.Models.SubscribeModelDownloads.Response(
+            "qwen3:8b", ModelDownloadState.Downloading, "pulling abc", 50, 100, null);
+
+        using var response = await (await factory.AuthorizedClientAsync()).GetAsync("/api/v1/models/downloads/events", HttpCompletionOption.ResponseHeadersRead);
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.Contains("event: download", body);
+        Assert.Contains("\"state\":\"Downloading\"", body);
+        Assert.Contains("\"completedBytes\":50", body);
+    }
+
+    [Fact]
+    public async Task Model_commands_pass_papi_conflicts_through_and_validate_tags()
+    {
+        var client = await factory.AuthorizedClientAsync();
+
+        var conflict = await client.DeleteAsync("/api/v1/models?tag=qwen3:4b");
+        Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+        Assert.Equal(FakeProcessApi.InUse, JsonNode.Parse(await conflict.Content.ReadAsStringAsync())!["title"]!.GetValue<string>());
+
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync("/api/v1/models?tag=qwen3:1.7b")).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await client.PostAsJsonAsync("/api/v1/models/downloads", new { tag = "qwen3:8b" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync("/api/v1/models/downloads?tag=qwen3:8b")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/v1/models/downloads", new { tag = "../../etc" })).StatusCode);
+        Assert.Equal("qwen3:4b", JsonNode.Parse(await client.GetStringAsync("/api/v1/models"))!["activeModel"]!.GetValue<string>());
+    }
+
+    [Fact]
     public void Discovery_is_deterministic()
     {
         var names = EndpointRegistrationExtensions.DiscoverEndpoints(typeof(Program).Assembly).Select(e => e.GetType().FullName).ToList();
-        Assert.Equal(6, names.Count);
+        Assert.Equal(12, names.Count);
         Assert.Equal(names.Order(StringComparer.Ordinal), names);
     }
 

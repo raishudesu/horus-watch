@@ -19,6 +19,23 @@ public sealed class FakeProcessApi : IProcessApiClient
     public Task<PapiSearchResult> SearchInvestigationsAsync(string? term, InvestigationChannel? channel, int limit, CancellationToken cancellationToken) =>
         Respond(() => new PapiSearchResult([]));
 
+    public const string InUse = "This model is in use.";
+
+    public Task<PapiModels> GetModelsAsync(CancellationToken cancellationToken) =>
+        Respond(() => new PapiModels("qwen3:4b", "qwen3:4b", new PapiSystemSpecs(8L << 30, 8), true,
+            [new PapiModelItem("qwen3:4b", "Default.", 1, 1, true, true, 1, true, true, null)]));
+
+    public Task<PapiOutcome> DownloadModelAsync(string tag, CancellationToken cancellationToken) => Respond(() => new PapiOutcome(202, null));
+
+    public Task<PapiOutcome> CancelModelDownloadAsync(string tag, CancellationToken cancellationToken) =>
+        Respond(() => new PapiOutcome(404, "This model is not downloading."));
+
+    public Task<PapiOutcome> SetActiveModelAsync(string tag, CancellationToken cancellationToken) => Respond(() => new PapiOutcome(200, null));
+
+    // The active model (qwen3:4b) is protected, like PAPI does.
+    public Task<PapiOutcome> DeleteModelAsync(string tag, CancellationToken cancellationToken) =>
+        Respond(() => tag == "qwen3:4b" ? new PapiOutcome(409, InUse) : new PapiOutcome(204, null));
+
     private Task<T> Respond<T>(Func<T> value)
     {
         Calls++;

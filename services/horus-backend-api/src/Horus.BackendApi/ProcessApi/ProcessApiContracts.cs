@@ -1,4 +1,5 @@
 using Horus.BackendApi.Features.Investigations;
+using Horus.BackendApi.Features.Models;
 
 namespace Horus.BackendApi.ProcessApi;
 
@@ -39,3 +40,32 @@ public sealed record PapiSearchResult(IReadOnlyList<PapiInvestigationSummary> It
 
 public sealed record PapiInvestigationSummary(
     Guid Id, InvestigationChannel Channel, InvestigationStatus Status, RiskLevel? RiskLevel, string Preview, DateTimeOffset CreatedAt);
+
+public sealed record PapiModels(
+    string ActiveModel,
+    string SuggestedModel,
+    PapiSystemSpecs Specs,
+    bool RuntimeAvailable,
+    IReadOnlyList<PapiModelItem> Models);
+
+public sealed record PapiSystemSpecs(long MemoryBytes, int CpuCores);
+
+public sealed record PapiModelItem(
+    string Tag,
+    string? Description,
+    long? DownloadBytes,
+    long? MinMemoryBytes,
+    bool? FitsThisMachine,
+    bool Installed,
+    long? SizeBytes,
+    bool Active,
+    bool Suggested,
+    PapiModelDownload? Download);
+
+public sealed record PapiModelDownload(string Tag, ModelDownloadState State, string Status, long CompletedBytes, long TotalBytes, string? Error);
+
+/// <summary>Result of a model command: success, or a 404/409 whose problem title is meant for the operator.</summary>
+public sealed record PapiOutcome(int StatusCode, string? Title)
+{
+    public bool Succeeded => StatusCode is >= 200 and < 300;
+}
