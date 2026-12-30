@@ -1,3 +1,5 @@
+<img src="apps/horus-web-app/public/favicon.svg" alt="HORUS logo" width="96" height="96">
+
 # HORUS — The Watchful Guardian
 
 *See through deception. Protect what matters.*
